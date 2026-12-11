@@ -2052,9 +2052,10 @@ body {
     padding-inline: 1.75rem;
   }
 
+  /* 顶栏、开始页面板与结果页面板统一使用应用内容全宽，桌面端左右边缘对齐。 */
   .panel.calm {
-    max-width: 52rem;
-    margin-inline: auto;
+    max-width: none;
+    margin-inline: 0;
   }
 
   .calm__grid {
