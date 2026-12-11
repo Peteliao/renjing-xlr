@@ -43,7 +43,23 @@ const NINE_NODES = [
   { x: 382, y: 420 }, // 8 天德 · 无名指下节（乾 · 西北）
 ] as const;
 
-const CREASES = [
+/** 六神原有轮廓与掌纹：节点坐标按这套手形对齐。 */
+const SIX_SKIN =
+  "M 195,856 L 195,775 C 195,725 140,665 112,590 C 92,535 65,480 48,440 C 38,415 52,395 72,400 C 95,405 118,445 142,495 C 152,515 162,530 170,535 C 172,445 174,310 176,225 C 177,190 233,190 234,225 C 236,305 238,410 241,458 C 245,462 251,462 255,458 C 258,395 260,265 262,182 C 263,145 321,145 322,182 C 324,265 326,395 329,458 C 333,462 339,462 343,458 C 346,405 348,305 350,225 C 351,190 407,190 408,225 C 410,310 412,425 415,478 C 419,482 425,482 429,478 C 433,435 436,355 439,305 C 441,272 493,272 494,305 C 496,385 495,495 485,575 C 475,655 435,715 418,775 L 418,856 Z";
+
+/** 九神参考图轮廓：三指九节按后天八卦排布。 */
+const NINE_SKIN =
+  "M 195,860 L 195,770 C 195,718 155,662 128,588 C 106,535 72,482 52,442 C 40,418 55,398 76,404 C 100,410 124,450 148,500 C 158,520 168,534 178,540 C 180,445 182,295 184,202 C 185,165 239,165 240,202 C 242,292 244,408 247,466 C 251,470 257,470 261,466 C 264,392 266,248 268,158 C 269,120 325,120 326,158 C 328,248 330,392 333,466 C 337,470 343,470 347,466 C 350,398 352,292 354,202 C 355,165 409,165 410,202 C 412,295 414,420 417,478 C 421,482 427,482 431,478 C 435,432 438,358 441,310 C 443,276 493,276 494,310 C 496,390 495,498 484,578 C 473,658 432,716 415,770 L 415,860 Z";
+
+const SIX_CREASES = [
+  "M 172,535 C 225,565 265,645 262,745",
+  "M 182,532 C 265,540 345,575 415,625",
+  "M 465,545 C 395,525 325,505 265,488",
+  "M 110,488 C 122,482 132,475 138,468",
+  "M 145,548 C 165,555 180,572 192,592",
+];
+
+const NINE_CREASES = [
   "M 172,535 C 225,565 265,645 262,745",
   "M 182,532 C 265,540 345,575 418,638",
   "M 465,545 C 395,525 325,505 265,488",
@@ -74,7 +90,16 @@ const JOINTS = [
 ];
 
 const ORDER = ["初", "中", "终"];
+// 六神多轮同落一宫时轮换徽标方位，避免「三」被覆盖；九神用固定右上角。
+const SIX_MARK_OFFSETS = [
+  [22, -22],
+  [-24, -22],
+  [22, 24],
+] as const;
+
 const nodes = computed(() => (props.palaceCount === 9 ? NINE_NODES : SIX_NODES));
+const skinPath = computed(() => (props.palaceCount === 9 ? NINE_SKIN : SIX_SKIN));
+const creases = computed(() => (props.palaceCount === 9 ? NINE_CREASES : SIX_CREASES));
 const names = computed(() => (props.palaceCount === 9 ? NINE_PALACES : PALACES));
 const label = computed(() =>
   t(`左手掌${props.palaceCount === 9 ? "九宫" : "六宫"}：${names.value.join("、")}`),
@@ -92,15 +117,17 @@ const trail = computed(() => {
 });
 
 const markSlots = computed(() =>
-  props.marks.flatMap((mark) => {
+  props.marks.flatMap((mark, index) => {
     const node = nodes.value[mark.palace];
     if (!node) return [];
-    const offset = 26;
+    const seen = props.marks.slice(0, index).filter((other) => other.palace === mark.palace).length;
+    const [dx, dy] =
+      props.palaceCount === 9 ? [26, -26] : SIX_MARK_OFFSETS[seen % SIX_MARK_OFFSETS.length];
     return [
       {
         key: `${mark.order}-${mark.palace}`,
-        x: node.x + offset,
-        y: node.y - offset,
+        x: node.x + dx,
+        y: node.y + dy,
         text: t(ORDER[mark.order - 1] ?? String(mark.order)),
       },
     ];
@@ -117,11 +144,11 @@ const markSlots = computed(() =>
   >
     <path
       class="palm__skin"
-      d="M 195,860 L 195,770 C 195,718 155,662 128,588 C 106,535 72,482 52,442 C 40,418 55,398 76,404 C 100,410 124,450 148,500 C 158,520 168,534 178,540 C 180,445 182,295 184,202 C 185,165 239,165 240,202 C 242,292 244,408 247,466 C 251,470 257,470 261,466 C 264,392 266,248 268,158 C 269,120 325,120 326,158 C 328,248 330,392 333,466 C 337,470 343,470 347,466 C 350,398 352,292 354,202 C 355,165 409,165 410,202 C 412,295 414,420 417,478 C 421,482 427,482 431,478 C 435,432 438,358 441,310 C 443,276 493,276 494,310 C 496,390 495,498 484,578 C 473,658 432,716 415,770 L 415,860 Z"
+      :d="skinPath"
     />
     <g class="palm__crease">
       <path
-        v-for="(d, index) in CREASES"
+        v-for="(d, index) in creases"
         :key="`crease-${index}`"
         :d="d"
       />
