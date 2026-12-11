@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pete-liao.github.io/renjing-xlr/sitemap.xml
+Sitemap: https://peteliao.github.io/renjing-xlr/sitemap.xml
