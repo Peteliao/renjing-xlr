@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const allowUnverified = process.argv.includes("--allow-unverified");
 
 function resolveSpec(fromFile, spec) {
   const base = resolve(dirname(fromFile), spec);
@@ -106,14 +107,18 @@ for (const file of readdirSync(rulepackDir).filter((name) => name.endsWith(".ts"
   }
 }
 
-console.log("生产发布闸门：");
+console.log(allowUnverified ? "生产发布闸门（预览模式：允许未核验）" : "生产发布闸门：");
 const defaultPack = RULE_PACKS.find((pack) => pack?.id === DEFAULT_RULE_ID);
 if (!defaultPack) {
   failures.push("默认规则包缺失");
   console.log(`  ✗ 默认规则包 ${String(DEFAULT_RULE_ID)} 未在 RULE_PACKS 中注册`);
 } else if (defaultPack.verified !== true) {
-  failures.push("默认规则包未核验");
-  console.log(`  ✗ 默认规则包 ${defaultPack.id} 的 verified !== true，生产构建被拦截`);
+  if (allowUnverified) {
+    console.log(`  ! 默认规则包 ${defaultPack.id} 的 verified !== true；预览模式放行，产物不得发布`);
+  } else {
+    failures.push("默认规则包未核验");
+    console.log(`  ✗ 默认规则包 ${defaultPack.id} 的 verified !== true，生产构建被拦截`);
+  }
 } else {
   console.log(`  ✓ 默认规则包 ${defaultPack.id} 已核验`);
 }

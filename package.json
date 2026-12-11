@@ -9,11 +9,13 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/check-rulepack.mjs && vite build",
+    "build:preview": "node scripts/check-rulepack.mjs --allow-unverified && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",
-    "check:rulepack": "node scripts/check-rulepack.mjs"
+    "check:rulepack": "node scripts/check-rulepack.mjs",
+    "gen:icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.5.0",

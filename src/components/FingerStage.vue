@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { PALACES } from "../core/divination/palaces";
+import type { FingerStep } from "../ui/fingerPath";
+
+const props = defineProps<{
+  steps: FingerStep[];
+  index: number;
+  inputs: [number, number, number];
+}>();
+
+const emit = defineEmits<{ skip: [] }>();
+
+const revealed = computed(() => props.steps.slice(0, props.index));
+
+const lit = computed(() => new Set(revealed.value.map((step) => step.palace)));
+
+const current = computed<FingerStep | undefined>(() => revealed.value.at(-1));
+</script>
+
+<template>
+  <section class="panel panel--stage">
+    <h2 class="panel__title">
+      掐指
+    </h2>
+    <p class="panel__line">
+      <template v-if="current">
+        第 {{ current.round + 1 }} 数 {{ inputs[current.round] }} · 落宫 {{ PALACES[current.palace] }}
+      </template>
+      <template v-else>
+        起手
+      </template>
+    </p>
+    <ol class="ring">
+      <li
+        v-for="(name, palace) in PALACES"
+        :key="name"
+        class="ring__item"
+        :class="{
+          'ring__item--lit': lit.has(palace),
+          'ring__item--now': current?.palace === palace,
+        }"
+      >
+        {{ name }}
+      </li>
+    </ol>
+    <div class="stage__actions">
+      <button
+        class="button"
+        type="button"
+        @click="emit('skip')"
+      >
+        跳过动画
+      </button>
+    </div>
+  </section>
+</template>

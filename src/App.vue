@@ -1,34 +1,215 @@
 <script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import CalmPanel from "./components/CalmPanel.vue";
+import CollectStage from "./components/CollectStage.vue";
+import FingerStage from "./components/FingerStage.vue";
+import HistoryPanel from "./components/HistoryPanel.vue";
+import ResultPanel from "./components/ResultPanel.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
 import { shichenOf } from "./core/calendar/shichen";
 import { RULE_XIAOLIU_V1 } from "./core/divination/rules";
+import type { DayBoundary, DivinationRecord } from "./types/domain";
+import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
 
-const dayBoundary = "00:00";
-const now = new Date();
-const lunar = lunarOf(now, dayBoundary);
-const shichen = shichenOf(now.getHours());
+const {
+  interaction,
+  phase,
+  running,
+  record,
+  saved,
+  saveError,
+  error,
+  message,
+  steps,
+  stepIndex,
+  skipped,
+  history,
+  historyError,
+  start,
+  cancel,
+  skipAnimation,
+  removeRecord,
+  exportRecords,
+  importRecords,
+} = useDivination();
+
+const tab = ref<"divine" | "history">("divine");
+const mode = ref<DivineMode>("entropy");
+const dayBoundary = ref<DayBoundary>("00:00");
+const question = ref("");
+const saveQuestion = ref(false);
+const manualNumbers = ref<[string, string, string]>(["", "", ""]);
+const selected = ref<DivinationRecord | undefined>();
+const now = ref(new Date());
+const resultRef = ref<HTMLElement | null>(null);
+
+const lunar = computed(() => {
+  const date = now.value;
+  return { ...lunarOf(date, dayBoundary.value), shichen: shichenOf(date.getHours()) };
+});
+
+const fingerInputs = computed<[number, number, number]>(() => record.value?.inputs ?? [1, 1, 1]);
+
+function submit(): void {
+  void start(
+    toRequest({
+      mode: mode.value,
+      manualNumbers: manualNumbers.value,
+      dayBoundary: dayBoundary.value,
+      question: question.value,
+      saveQuestion: saveQuestion.value,
+    }),
+  );
+}
+
+async function onRemove(id: string): Promise<void> {
+  if (selected.value?.id === id) selected.value = undefined;
+  await removeRecord(id);
+}
+
+watch(phase, async (value) => {
+  if (value !== "done") return;
+  await nextTick();
+  resultRef.value?.focus();
+});
+
+let ticker: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  ticker = setInterval(() => {
+    now.value = new Date();
+  }, 30_000);
+});
+
+onBeforeUnmount(() => {
+  if (ticker !== undefined) clearInterval(ticker);
+});
 </script>
 
 <template>
-  <main class="shell">
-    <h1 class="shell__title">
-      小六壬
-    </h1>
-    <p class="shell__line">
-      农历 {{ lunar.year }} 年{{ lunar.isLeap ? "闰" : "" }}{{ lunar.month }} 月 {{ lunar.day }} 日 ·
-      {{ shichen }} 时辰
-    </p>
-    <p class="shell__line">
-      换日口径：{{ dayBoundary }}
+  <main class="app">
+    <header class="app__head">
+      <h1 class="app__title">
+        小六壬
+      </h1>
+      <p class="app__sub">
+        环境熵起课
+      </p>
+    </header>
+
+    <nav
+      class="tabs"
+      aria-label="视图切换"
+    >
+      <button
+        class="tabs__btn"
+        :class="{ 'tabs__btn--on': tab === 'divine' }"
+        type="button"
+        :aria-pressed="tab === 'divine'"
+        @click="tab = 'divine'"
+      >
+        起课
+      </button>
+      <button
+        class="tabs__btn"
+        :class="{ 'tabs__btn--on': tab === 'history' }"
+        type="button"
+        :aria-pressed="tab === 'history'"
+        @click="tab = 'history'"
+      >
+        历史（{{ history.length }}）
+      </button>
+    </nav>
+
+    <p
+      class="live"
+      role="status"
+      aria-live="polite"
+    >
+      {{ message }}
     </p>
     <p
-      v-if="!RULE_XIAOLIU_V1.verified"
-      class="shell__warn"
+      v-if="error"
+      class="alert"
+      role="alert"
     >
-      规则包未核验
+      {{ error }}
     </p>
-    <p class="shell__note">
-      传统文化娱乐参考，不构成医疗、投资、法律等决策依据
-    </p>
+
+    <template v-if="tab === 'divine'">
+      <CalmPanel
+        v-if="phase === 'idle' || phase === 'done'"
+        :lunar="lunar"
+        :day-boundary="dayBoundary"
+        :mode="mode"
+        :question="question"
+        :save-question="saveQuestion"
+        :manual-numbers="manualNumbers"
+        :busy="running"
+        :interaction="interaction"
+        @update:day-boundary="dayBoundary = $event"
+        @update:mode="mode = $event"
+        @update:question="question = $event"
+        @update:save-question="saveQuestion = $event"
+        @update:manual-numbers="manualNumbers = $event"
+        @start="submit"
+        @hold-commit="submit"
+      />
+      <CollectStage
+        v-else-if="phase === 'collecting'"
+        :skipped="skipped"
+        @skip="skipAnimation"
+        @cancel="cancel"
+      />
+      <FingerStage
+        v-else
+        :steps="steps"
+        :index="stepIndex"
+        :inputs="fingerInputs"
+        @skip="skipAnimation"
+      />
+
+      <div
+        v-if="phase === 'done' && record"
+        ref="resultRef"
+        class="result-wrap"
+        tabindex="-1"
+      >
+        <ResultPanel
+          :record="record"
+          :saved="saved"
+          :save-error="saveError"
+        />
+      </div>
+    </template>
+
+    <template v-else>
+      <HistoryPanel
+        :records="history"
+        :error="historyError"
+        :export-records="exportRecords"
+        :import-records="importRecords"
+        @select="selected = $event"
+        @remove="onRemove"
+      />
+      <div
+        v-if="selected"
+        class="result-wrap"
+        tabindex="-1"
+      >
+        <ResultPanel :record="selected" />
+      </div>
+    </template>
+
+    <footer class="app__foot">
+      <p class="app__note">
+        传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+      </p>
+      <p
+        v-if="!RULE_XIAOLIU_V1.verified"
+        class="app__warn"
+      >
+        规则包未核验
+      </p>
+    </footer>
   </main>
 </template>

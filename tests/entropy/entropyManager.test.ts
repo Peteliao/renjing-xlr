@@ -79,6 +79,42 @@ describe("EntropyManager", () => {
     });
   });
 
+  it("crypto 只进报告、不进 used，避免与 csprng 帧重复混入", async () => {
+    const manager = new EntropyManager({
+      crypto: cryptoOk(),
+      auxiliary: [
+        new FakeProvider("interaction", async () => varied(24)),
+        new FakeProvider("bad", async () => {
+          throw new Error("boom");
+        }),
+      ],
+    });
+
+    const result = await manager.collect();
+
+    expect(result.used.map((source) => source.name)).toEqual(["interaction"]);
+    expect(result.report.providers[0]).toEqual({ name: "crypto", status: "used", bytes: 32 });
+    expect(result.report.fallback).toBe(false);
+  });
+
+  it("辅助源全灭时 fallback 为 true，尽管报告里 crypto 是 used", async () => {
+    const manager = new EntropyManager({
+      crypto: cryptoOk(),
+      auxiliary: [
+        new FakeProvider("bad", async () => {
+          throw new Error("boom");
+        }),
+        new FakeProvider("flat", async () => constant(32, 9)),
+      ],
+    });
+
+    const result = await manager.collect();
+
+    expect(result.report.providers.some((provider) => provider.status === "used")).toBe(true);
+    expect(result.used).toEqual([]);
+    expect(result.report.fallback).toBe(true);
+  });
+
   it("单路超时只中止该路，卡死的 Provider 不拖住窗口", async () => {
     const stuck = new FakeProvider("stuck", hanging);
     const manager = new EntropyManager({

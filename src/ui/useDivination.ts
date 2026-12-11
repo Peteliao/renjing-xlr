@@ -1,0 +1,239 @@
+import { onMounted, onScopeDispose, ref } from "vue";
+import { systemClock } from "../core/calendar/Clock";
+import { CryptoUnavailableError } from "../core/entropy/errors";
+import { EntropyManager } from "../core/entropy/EntropyManager";
+import { InteractionProvider } from "../core/entropy/InteractionProvider";
+import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
+import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
+import { HistoryStore, type ImportSummary } from "../storage/HistoryStore";
+import type { DayBoundary, DivinationRecord } from "../types/domain";
+import { fingerSteps, type FingerStep } from "./fingerPath";
+
+export type Phase = "idle" | "collecting" | "finger" | "done";
+export type DivineMode = "time" | "entropy" | "manual";
+
+const FINGER_STEP_MS = 140;
+
+export interface DivineForm {
+  mode: DivineMode;
+  manualNumbers: [string, string, string];
+  dayBoundary: DayBoundary;
+  question: string;
+  saveQuestion: boolean;
+}
+
+/** 界面表单 → 服务层请求；非法手动报数交由服务层抛 RangeError。 */
+export function toRequest(form: DivineForm): DivineRequest {
+  const base = {
+    dayBoundary: form.dayBoundary,
+    question: form.question,
+    saveQuestion: form.saveQuestion,
+  };
+  if (form.mode === "time") return { ...base, mode: "time" };
+  if (form.mode === "manual") {
+    return {
+      ...base,
+      mode: "numbers",
+      manualNumbers: form.manualNumbers.map(Number) as [number, number, number],
+    };
+  }
+  return { ...base, mode: "numbers" };
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+/**
+ * 界面编排：提交瞬间调用 divine() 锁定时间锚点，采集窗口与动画解耦——
+ * 动画是否播放、是否被跳过都不影响采集与服务层行为。
+ */
+export function useDivination() {
+  const interaction = new InteractionProvider();
+  const entropy = new EntropyManager({
+    auxiliary: [interaction, new PerformanceProvider()],
+  });
+  const store = new HistoryStore();
+  const service = new DivinationService(systemClock, entropy, store);
+
+  const phase = ref<Phase>("idle");
+  const running = ref(false);
+  const record = ref<DivinationRecord | undefined>();
+  const saved = ref(false);
+  const saveError = ref<string | undefined>();
+  const error = ref<string | undefined>();
+  const message = ref("");
+  const steps = ref<FingerStep[]>([]);
+  const stepIndex = ref(0);
+  const reducedMotion = ref(false);
+  const skipped = ref(false);
+  const history = ref<DivinationRecord[]>([]);
+  const historyError = ref<string | undefined>();
+
+  let controller: AbortController | undefined;
+  let fingerTimer: ReturnType<typeof setInterval> | undefined;
+  let skipRequested = false;
+  let mediaQuery: MediaQueryList | undefined;
+
+  function stopFinger(): void {
+    if (fingerTimer !== undefined) {
+      clearInterval(fingerTimer);
+      fingerTimer = undefined;
+    }
+  }
+
+  function finish(): void {
+    stopFinger();
+    stepIndex.value = steps.value.length;
+    phase.value = "done";
+    message.value = "结果已出";
+  }
+
+  function startFinger(target: DivinationRecord): void {
+    steps.value = fingerSteps(target.inputs);
+    stepIndex.value = 0;
+    phase.value = "finger";
+    message.value = "正在掐指推演";
+    stopFinger();
+    fingerTimer = setInterval(() => {
+      if (stepIndex.value >= steps.value.length) {
+        finish();
+        return;
+      }
+      stepIndex.value += 1;
+    }, FINGER_STEP_MS);
+  }
+
+  async function start(req: DivineRequest): Promise<void> {
+    if (running.value) return;
+
+    running.value = true;
+    error.value = undefined;
+    saveError.value = undefined;
+    record.value = undefined;
+    steps.value = [];
+    stepIndex.value = 0;
+    skipRequested = false;
+    skipped.value = false;
+
+    const collecting = req.mode === "numbers" && !req.manualNumbers;
+    phase.value = collecting ? "collecting" : "idle";
+    message.value = collecting ? "正在合并当下样本" : "";
+
+    controller = new AbortController();
+    try {
+      const outcome = await service.divine({ ...req, signal: controller.signal });
+      record.value = outcome.record;
+      saved.value = outcome.saved;
+      saveError.value = outcome.saveError;
+      void refreshHistory();
+
+      if (skipRequested || reducedMotion.value) finish();
+      else startFinger(outcome.record);
+    } catch (err) {
+      phase.value = "idle";
+      message.value = "";
+      if (isAbort(err)) {
+        error.value = "已取消，本次未起课";
+      } else if (err instanceof CryptoUnavailableError) {
+        error.value = "基础随机数不可用，请改用时间起课或手动报数";
+      } else if (err instanceof RangeError) {
+        error.value = "报数须为 1–999 的整数";
+      } else {
+        error.value = err instanceof Error ? err.message : String(err);
+      }
+    } finally {
+      controller = undefined;
+      running.value = false;
+    }
+  }
+
+  /** 取消：起课进行中即中止（抛 AbortError 且不入库）；动画阶段仅结束动画。 */
+  function cancel(): void {
+    if (running.value) controller?.abort();
+    else if (phase.value === "finger") finish();
+  }
+
+  /** 跳过动画：不影响采集与服务层行为。 */
+  function skipAnimation(): void {
+    skipRequested = true;
+    skipped.value = true;
+    if (phase.value === "finger") finish();
+  }
+
+  async function refreshHistory(): Promise<void> {
+    try {
+      history.value = await store.list();
+      historyError.value = undefined;
+    } catch (err) {
+      historyError.value = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function removeRecord(id: string): Promise<void> {
+    try {
+      await store.remove(id);
+      await refreshHistory();
+    } catch (err) {
+      historyError.value = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function exportRecords(): Promise<string> {
+    return store.exportJSON();
+  }
+
+  async function importRecords(text: string): Promise<ImportSummary> {
+    const summary = await store.importJSON(text);
+    await refreshHistory();
+    return summary;
+  }
+
+  function onVisibilityChange(): void {
+    if (document.hidden) cancel();
+  }
+
+  function onMotionChange(event: MediaQueryListEvent): void {
+    reducedMotion.value = event.matches;
+    if (event.matches && phase.value === "finger") finish();
+  }
+
+  onMounted(() => {
+    mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedMotion.value = mediaQuery.matches;
+    mediaQuery.addEventListener("change", onMotionChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void refreshHistory();
+  });
+
+  onScopeDispose(() => {
+    controller?.abort();
+    stopFinger();
+    mediaQuery?.removeEventListener("change", onMotionChange);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+  });
+
+  return {
+    interaction,
+    phase,
+    running,
+    record,
+    saved,
+    saveError,
+    error,
+    message,
+    steps,
+    stepIndex,
+    reducedMotion,
+    skipped,
+    history,
+    historyError,
+    start,
+    cancel,
+    skipAnimation,
+    refreshHistory,
+    removeRecord,
+    exportRecords,
+    importRecords,
+  };
+}

@@ -12,6 +12,7 @@ export default tseslint.config(
     files: ["**/*.vue"],
     languageOptions: {
       parserOptions: { parser: tseslint.parser, extraFileExtensions: [".vue"] },
+      globals: { ...globals.browser, ...globals.node },
     },
     rules: {
       // CSP style-src 'self'：全工程禁止静态内联 style
