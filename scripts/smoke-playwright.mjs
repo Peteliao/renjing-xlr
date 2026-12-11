@@ -62,6 +62,49 @@ async function switchToNineAndDivine(page) {
   console.log("✓ 九神九宫切盘、九节点掐指与批封眉题正常，偏好已持久化");
 }
 
+async function manualDivine(page, system, n) {
+  const restart = page.getByRole("button", { name: "再起一课" });
+  if (await restart.isVisible().catch(() => false)) await restart.click();
+  await page.getByRole("button", { name: system === "nine" ? "九神九宫" : "传统六神" }).click();
+  await page.locator('input[name="mode"][value="manual"]').check({ force: true });
+  const inputs = page.locator(".numbers__input");
+  for (const [index, value] of [1, 1, n].entries()) await inputs.nth(index).fill(String(value));
+  await page.getByRole("button", { name: "即刻起课" }).click();
+  const skip = page.getByRole("button", { name: "跳过动画" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.getByRole("heading", { name: "结果" }).waitFor({ timeout: 30_000 });
+
+  return {
+    badge: (await page.locator(".seal__badge").textContent()) ?? "",
+    headline: (await page.locator(".seal__headline").textContent()) ?? "",
+    meta: (await page.locator(".seal__meta").textContent()) ?? "",
+    relation: (await page.locator(".seal__relation").textContent()) ?? "",
+    foot: (await page.locator(".seal__foot").textContent()) ?? "",
+  };
+}
+
+async function compareManualSystems(page) {
+  const nine = await manualDivine(page, "nine", 2);
+  assert.match(nine.badge, /九神九宫 · 巽宫/);
+  assert.match(nine.headline, /留连/);
+  assert.ok(nine.meta.includes("巽木") && nine.meta.includes("方位东南") && nine.meta.includes("象色青"));
+  assert.match(nine.relation, /木木比和/);
+  assert.match(nine.foot, /jiushen-v1/);
+
+  const six = await manualDivine(page, "six", 2);
+  assert.match(six.badge, /传统六神/);
+  assert.match(six.headline, /留连/);
+  assert.ok(six.meta.includes("玄武水") && six.meta.includes("方位北") && six.meta.includes("象色黑"));
+  assert.match(six.relation, /水生木/);
+  assert.match(six.foot, /xiaoliu-v1\.1/);
+
+  const nineSick = await manualDivine(page, "nine", 7);
+  assert.match(nineSick.headline, /病符/);
+  assert.ok(nineSick.meta.includes("坤土") && nineSick.meta.includes("方位西南"));
+  assert.match(nineSick.foot, /jiushen-v1/);
+  console.log("✓ 1·1·2 两体系批封完全不同，1·1·7 九神落病符");
+}
+
 let browser;
 try {
   await waitForServer();
@@ -95,6 +138,8 @@ try {
   console.log("✓ 在线起课正常");
 
   await switchToNineAndDivine(page);
+
+  await compareManualSystems(page);
 
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });

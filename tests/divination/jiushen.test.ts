@@ -151,6 +151,8 @@ describe("混合导入、历史与分享", () => {
     const record: DivinationRecord = { ...jiuManualRecord, palaces: [0, 0, 8] };
     const judgement = sealJudgement(record)!;
     expect(judgement.headline).toBe("天德 · 乾金 · 吉");
+    expect(judgement.system).toBe("nine");
+    expect(judgement.trigram).toBe("乾");
     expect(judgement.direction).toBe("西北");
     expect(judgement.color).toBe("白");
 
@@ -158,5 +160,61 @@ describe("混合导入、历史与分享", () => {
     expect(shared.text).toContain("壬境 · 九神判笺");
     expect(shared.text).not.toContain("不可外传的私事");
     expect(shared.hasQuestion).toBe(false);
+  });
+
+  it("同一手输 1·1·2 在六神与九神下批封内容彻底不同", () => {
+    const six: DivinationRecord = {
+      ...baseManualRecord,
+      id: "66666666-6666-4666-8666-666666666666",
+      ruleId: "xiaoliu-v1.1",
+      inputs: [1, 1, 2],
+      palaces: chant(1, 1, 2),
+      timePalaces: chantByTime(1, 1, 1),
+    };
+    const nine: DivinationRecord = {
+      ...baseManualRecord,
+      id: "77777777-7777-4777-8777-777777777777",
+      ruleId: "jiushen-v1",
+      inputs: [1, 1, 2],
+      palaces: chant(1, 1, 2, 9),
+      timePalaces: chantByTime(1, 1, 1, 9),
+    };
+    expect(six.palaces).toEqual([0, 0, 1]);
+    expect(nine.palaces).toEqual([0, 0, 1]);
+
+    const sixSeal = sealJudgement(six)!;
+    const nineSeal = sealJudgement(nine)!;
+    expect(sixSeal.system).toBe("six");
+    expect(nineSeal.system).toBe("nine");
+    expect(sixSeal.headline).toContain("玄武水");
+    expect(nineSeal.headline).toContain("巽木");
+    expect(sixSeal.direction).toBe("北");
+    expect(nineSeal.direction).toBe("东南");
+    expect(sixSeal.color).toBe("黑");
+    expect(nineSeal.color).toBe("青");
+    expect(sixSeal.relation).toContain("水生木");
+    expect(nineSeal.relation).toContain("木木比和");
+    expect(nineSeal.verdict).not.toBe(sixSeal.verdict);
+    expect(nineSeal.dimensions.map((item) => item.text)).not.toEqual(
+      sixSeal.dimensions.map((item) => item.text),
+    );
+  });
+
+  it("九神手输 1·1·7 / 1·1·9 分别落病符 / 天德", () => {
+    for (const [n, index, name] of [
+      [7, 6, "病符"],
+      [9, 8, "天德"],
+    ] as const) {
+      const record: DivinationRecord = {
+        ...baseManualRecord,
+        ruleId: "jiushen-v1",
+        inputs: [1, 1, n],
+        palaces: chant(1, 1, n, 9),
+      };
+      expect(record.palaces).toEqual([0, 0, index]);
+      const judgement = sealJudgement(record)!;
+      expect(judgement.stageNames[2]).toBe(name);
+      expect(judgement.system).toBe("nine");
+    }
   });
 });

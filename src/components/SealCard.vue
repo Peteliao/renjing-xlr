@@ -30,6 +30,12 @@ const headline = computed(() => {
       <div>
         <p class="seal__kicker">
           壬境判笺
+          <span
+            class="seal__badge"
+            :class="{ 'seal__badge--nine': judgement.system === 'nine' }"
+          >
+            {{ judgement.system === "nine" ? `九神九宫 · ${judgement.trigram}宫` : "传统六神" }}
+          </span>
         </p>
         <p class="seal__headline">
           {{ headline.name }}
@@ -40,7 +46,9 @@ const headline = computed(() => {
             v-if="judgement.stageNames[2] !== headline.name"
             class="seal__meta-part"
           >三宫 {{ judgement.stageNames.join(" → ") }}</span>
-          <span class="seal__meta-part">方位{{ judgement.direction }}</span>
+          <span class="seal__meta-part">
+            {{ judgement.system === "nine" ? `${judgement.trigram}宫 · 方位${judgement.direction}` : `方位${judgement.direction}` }}
+          </span>
           <span class="seal__meta-part">象色{{ judgement.color }}</span>
         </p>
         <p class="seal__disclaimer">

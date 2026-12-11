@@ -105,7 +105,7 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest 全量单测：25 个文件 / 214 项（含构建闸门与 SW 版本测试）
+npm test               # Vitest 全量单测：25 个文件 / 216 项（含构建闸门与 SW 版本测试）
 npm run build          # 正式构建；buildStart 规则包闸门校验通过后放行
 npm run build:preview  # 预览构建；仅此显式环境变量可放行未核验规则包，产物不得发布
 ```

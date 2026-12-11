@@ -83,6 +83,9 @@ export interface SealJudgement {
   headline: string;
   /** 三宫名（按体系取六宫或九宫名） */
   stageNames: [string, string, string];
+  /** 体系标识：批封眉题据此展示九宫徽标与八卦宫位 */
+  system: "six" | "nine";
+  trigram?: string;
   direction: Direction;
   color: ColorType;
   /** 归宿宫的传统意象趣味附参 */
@@ -117,6 +120,8 @@ export function sealJudgement(record: DivinationRecord): SealJudgement | undefin
         ? `${main.name} · ${main.trigram ?? main.deity}${main.element} · ${main.auspice}`
         : `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
     stageNames: [palaceText(p1), palaceText(p2), palaceText(p3)],
+    system: count === 9 ? "nine" : "six",
+    trigram: main.trigram,
     direction: main.direction,
     color: main.color,
     extras: main.extras,
