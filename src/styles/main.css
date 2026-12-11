@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light dark;
+  --ink: #1c2220;
+  --mute: #5f6b67;
+  --warn: #a63d2f;
+}
+
+body {
+  margin: 0;
+  background: #f2f3f0;
+  color: var(--ink);
+  font: 16px/1.7 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem;
+}
+
+.shell__title {
+  margin: 0 0 1rem;
+  font-size: 1.75rem;
+}
+
+.shell__line {
+  margin: 0.25rem 0;
+}
+
+.shell__warn {
+  margin: 1rem 0 0;
+  color: var(--warn);
+}
+
+.shell__note {
+  margin: 2rem 0 0;
+  color: var(--mute);
+  font-size: 0.875rem;
+}
