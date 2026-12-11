@@ -6,7 +6,7 @@
 > 
 > 当前为 **已核验正式版**：默认规则包为 `xiaoliu-v1.1`（`verified: true`，底稿见 `docs/rulepack-xiaoliu-v1.1.md`）；九神九宫 `jiushen-v1`（`verified: true`）已由项目所有者签字放行，可在起课页切换，底稿见 [《九神小六壬核验底稿》](docs/rulepack-jiushen-v1.md)；`xiaoliu-v1` 保留为只读历史兼容包。发布产物由 Vite `buildStart` 内的规则包闸门统一校验 `ALL_RULE_PACKS` 三个内置包，全部结构合法且已核验才生成。版本演进、传本异文与冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
 
-> **语言 / 語言**：简体中文（默认）｜[繁體中文](README_zh-TW.md)。页面自动识别浏览器语言（`zh-TW` / `zh-HK` / `zh-MO` → 繁體），也可在「设置 → 界面语言」手动切换为自动、简体或繁體；切换只影响展示，历史记录与规则复算不受影响。
+> **语言 / 語言**：简体中文（默认）｜[繁體中文](README_zh-TW.md)。页面自动识别浏览器语言（`zh-TW` / `zh-HK` / `zh-MO` → 繁體），也可点顶栏「简 / 繁」按钮一键切换；设置页另可选择自动、简体或繁體。切换只影响展示，历史记录与规则复算不受影响。
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)

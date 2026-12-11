@@ -17,10 +17,11 @@ import {
 } from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
 import { sealJudgement } from "./ui/present";
-import { t } from "./ui/locale";
 import {
+  locale,
   localePreference,
   setLocalePreference,
+  t,
   type LocalePreference,
 } from "./ui/locale";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
@@ -194,10 +195,40 @@ onBeforeUnmount(() => {
           {{ t("设置") }}
         </button>
       </nav>
-      <HelpDialog
-        class="tabs__help"
-        label="?"
-      />
+      <div class="topbar__actions">
+        <fieldset
+          class="locale-switch"
+          :aria-label="t('界面语言')"
+        >
+          <legend class="visually-hidden">
+            {{ t("界面语言") }}
+          </legend>
+          <button
+            class="locale-switch__btn"
+            :class="{ 'locale-switch__btn--on': locale !== 'zh-TW' }"
+            type="button"
+            :aria-pressed="locale !== 'zh-TW'"
+            :title="t('简体中文')"
+            @click="setLocalePreference('zh-CN')"
+          >
+            {{ t("简") }}
+          </button>
+          <button
+            class="locale-switch__btn"
+            :class="{ 'locale-switch__btn--on': locale === 'zh-TW' }"
+            type="button"
+            :aria-pressed="locale === 'zh-TW'"
+            :title="t('繁體中文')"
+            @click="setLocalePreference('zh-TW')"
+          >
+            {{ t("繁") }}
+          </button>
+        </fieldset>
+        <HelpDialog
+          class="tabs__help"
+          :label="t('说明')"
+        />
+      </div>
     </div>
 
     <p

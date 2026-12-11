@@ -2,7 +2,12 @@
 import { ref } from "vue";
 import { t } from "../ui/locale";
 
-const props = withDefaults(defineProps<{ label?: string }>(), { label: "起课说明" });
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(defineProps<{ label?: string; compact?: boolean }>(), {
+  label: "起课说明",
+  compact: false,
+});
 const dialog = ref<HTMLDialogElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
 
@@ -28,17 +33,21 @@ function onDialogClick(event: MouseEvent): void {
   <button
     ref="trigger"
     class="help-open"
+    :class="[$attrs.class, { 'help-open--compact': props.compact }]"
     type="button"
     aria-haspopup="dialog"
-    :aria-label="props.label === '?' ? t('起课说明') : undefined"
+    :aria-label="t('起课说明')"
+    :title="t('起课说明')"
     @click="openDialog"
   >
     <span
-      v-if="props.label !== '?'"
       class="help-open__mark"
       aria-hidden="true"
     >?</span>
-    {{ props.label }}
+    <span
+      v-if="!props.compact"
+      class="help-open__label"
+    >{{ t(props.label) }}</span>
   </button>
 
   <dialog
