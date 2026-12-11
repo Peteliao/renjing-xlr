@@ -4,6 +4,8 @@ import { t } from "../ui/locale";
 
 defineOptions({ inheritAttrs: false });
 
+const emit = defineEmits<{ "open-promo": [] }>();
+
 const props = withDefaults(defineProps<{ label?: string; compact?: boolean }>(), {
   label: "起课说明",
   compact: false,
@@ -148,6 +150,14 @@ function onDialogClick(event: MouseEvent): void {
           {{ t("当前规则文案仍在校订：起课、落宫与保存都可正常使用，但不作为正式发布或决策依据。页脚黄字提示即来自这里。") }}
         </p>
       </details>
+
+      <button
+        class="help__promo"
+        type="button"
+        @click="closeDialog(); emit('open-promo')"
+      >
+        {{ t("分享壬境给朋友 →") }}
+      </button>
 
       <p class="help__note">
         {{ t("传统文化体验参考，起课结果不构成任何决策依据。") }}

@@ -105,6 +105,28 @@ async function compareManualSystems(page) {
   console.log("✓ 1·1·2 两体系批封完全不同，1·1·7 九神落病符");
 }
 
+async function checkPromoWorkbench(page) {
+  await page.getByRole("button", { name: "设置" }).click();
+  await page.getByRole("button", { name: "打开推广工作台" }).click();
+  await page.locator(".promo-workbench").waitFor({ timeout: 15_000 });
+  const canvas = page.locator(".promo-canvas");
+  assert.equal(await canvas.count(), 1);
+  assert.ok((await canvas.evaluate((node) => node.width)) >= 1800);
+  assert.ok((await canvas.evaluate((node) => node.height)) >= 3000);
+  assert.match(await page.locator(".promo-controls__url input").inputValue(), /^https:\/\//);
+
+  const selects = page.locator(".promo-controls select");
+  await selects.nth(0).selectOption("1");
+  await selects.nth(1).selectOption("dark");
+  await selects.nth(2).selectOption("zh-TW");
+  const text = await page.locator(".promo-share__text").inputValue();
+  assert.match(text, /展箋見批/);
+  assert.ok(!text.includes("{{URL}}"));
+  assert.match(text, /https:\/\//);
+  assert.equal(await page.locator(".promo-canvas").count(), 1);
+  console.log("✓ 推广工作台可切换套系/主题/语言，Canvas 海报与文案同步更新");
+}
+
 let browser;
 try {
   await waitForServer();
@@ -148,6 +170,8 @@ try {
   await page.locator(".theme-toggle").click();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), initialTheme);
   console.log("✓ 主题按钮可在自动/浅色/深色间切换并同步 data-theme");
+
+  await checkPromoWorkbench(page);
 
   const twContext = await browser.newContext({ locale: "zh-TW" });
   try {

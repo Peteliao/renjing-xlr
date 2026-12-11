@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
     ],
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
+      __PROMO_SITE_URL__: JSON.stringify(siteUrl),
     },
     build: {
       target: "es2022",
