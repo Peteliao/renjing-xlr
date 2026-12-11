@@ -22,6 +22,9 @@ function normalizeSiteUrl(raw: string | undefined): string {
 }
 
 export default defineConfig(({ mode }) => {
+  // TZ 必须在 Node 启动工作线程前设置，Date/Intl 才会采用 UTC；测试文件内的赋值已过晚。
+  // 严格限定在 Vitest 进程，vite dev / vite preview 不触碰宿主时区。
+  if (process.env.VITEST && mode === "test") process.env.TZ = "UTC";
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const base = normalizeBase(env.VITE_BASE);
   const siteUrl = normalizeSiteUrl(env.VITE_SITE_URL);
@@ -45,6 +48,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       include: ["tests/**/*.test.ts"],
+      // 当前环境的默认 worker 池无法初始化 Vitest 套件上下文；vmThreads 已验证可用。
+      pool: "vmThreads",
+      env: { TZ: "UTC" },
     },
   };
 });

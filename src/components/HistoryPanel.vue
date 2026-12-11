@@ -37,6 +37,9 @@ const palaceOptions: { value: PalaceFilter; label: string }[] = [
   { value: 3, label: "赤口" },
   { value: 4, label: "小吉" },
   { value: 5, label: "空亡" },
+  { value: 6, label: "病符" },
+  { value: 7, label: "桃花" },
+  { value: 8, label: "天德" },
 ];
 
 const confirmId = ref<string | undefined>();
@@ -175,7 +178,7 @@ function cancelPending(): void {
         </button>
       </div>
       <div
-        class="history__pills"
+        class="history__pills history__pills--palaces"
         role="group"
         aria-label="最终落宫筛选"
       >

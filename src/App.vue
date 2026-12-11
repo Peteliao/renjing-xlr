@@ -9,7 +9,12 @@ import ResultPanel from "./components/ResultPanel.vue";
 import SealCard from "./components/SealCard.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
 import { shichenOf } from "./core/calendar/shichen";
-import { DEFAULT_RULE_PACK } from "./core/divination/rules";
+import {
+  DEFAULT_RULE_PACK,
+  findRulePack,
+  palaceCountOf,
+  RULE_JIUSHEN_V1,
+} from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
 import { sealJudgement } from "./ui/present";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
@@ -41,7 +46,28 @@ const {
 } = useDivination();
 
 const brandMark = `${import.meta.env.BASE_URL}brand-mark.svg`;
+const SYSTEM_STORAGE_KEY = "renjing.system";
+
+function initialSystem(): "six" | "nine" {
+  try {
+    return localStorage.getItem(SYSTEM_STORAGE_KEY) === "nine" ? "nine" : "six";
+  } catch {
+    return "six";
+  }
+}
+
+function setSystem(value: "six" | "nine"): void {
+  system.value = value;
+  try {
+    localStorage.setItem(SYSTEM_STORAGE_KEY, value);
+  } catch {
+    // 隐私模式下忽略持久化失败，本次会话仍可切盘
+  }
+}
+
 const tab = ref<"divine" | "history" | "settings">("divine");
+const system = ref<"six" | "nine">(initialSystem());
+const selectedRules = computed(() => (system.value === "nine" ? RULE_JIUSHEN_V1 : DEFAULT_RULE_PACK));
 const mode = ref<DivineMode>("entropy");
 const dayBoundary = ref<DayBoundary>("00:00");
 const question = ref("");
@@ -57,6 +83,10 @@ const lunar = computed(() => {
 });
 
 const fingerInputs = computed<[number, number, number]>(() => record.value?.inputs ?? [1, 1, 1]);
+const stageCount = computed<6 | 9>(() => {
+  const pack = record.value ? findRulePack(record.value.ruleId) : undefined;
+  return pack ? palaceCountOf(pack) : 6;
+});
 const stageSeal = computed(() => (record.value ? sealJudgement(record.value) : undefined));
 
 function restart(): void {
@@ -78,6 +108,7 @@ function submit(): void {
       question: question.value,
       saveQuestion: saveQuestion.value,
     }),
+    selectedRules.value,
   );
 }
 
@@ -188,9 +219,11 @@ onBeforeUnmount(() => {
         :manual-numbers="manualNumbers"
         :busy="running"
         :interaction="interaction"
+        :system="system"
         @update:mode="mode = $event"
         @update:question="question = $event"
         @update:manual-numbers="manualNumbers = $event"
+        @update:system="setSystem"
         @start="submit"
         @hold-commit="submit"
       />
@@ -209,6 +242,7 @@ onBeforeUnmount(() => {
           :steps="steps"
           :index="stepIndex"
           :inputs="fingerInputs"
+          :palace-count="stageCount"
           @skip="skipAnimation"
         />
         <SealCard

@@ -110,6 +110,8 @@ export interface BuildPluginOptions {
   base: string;
   appVersion: string;
   allowUnverified: boolean;
+  /** 仅供测试注入规则包列表；生产构建省略，闸门默认读取 ALL_RULE_PACKS。 */
+  packs?: readonly unknown[];
 }
 
 /**
@@ -117,7 +119,7 @@ export interface BuildPluginOptions {
  * 默认构建必然经过 buildStart 的规则包校验；只有显式设置预览环境变量才放行未核验包。
  */
 export function createBuildPlugin(options: BuildPluginOptions): Plugin {
-  const { root, base, appVersion, allowUnverified } = options;
+  const { root, base, appVersion, allowUnverified, packs } = options;
   let outDir = join(root, "dist");
   let buildInfo: BuildInfo = { appVersion, ruleId: "", verified: false };
   let precache: string[] = [];
@@ -130,7 +132,7 @@ export function createBuildPlugin(options: BuildPluginOptions): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     async buildStart() {
-      const gate = await verifyRulePacks({ allowUnverified });
+      const gate = await verifyRulePacks({ allowUnverified, packs });
       if (gate.failures.length > 0) {
         throw new Error(`规则包闸门未通过（${gate.failures.length} 项）：${gate.failures.join("、")}`);
       }

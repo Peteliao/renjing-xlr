@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { PALACES } from "../core/divination/palaces";
+import { palaceName } from "../core/divination/palaces";
 import type { HandStep, PalmMark } from "../ui/handPath";
 import HandPalm from "./HandPalm.vue";
 
-const props = defineProps<{
-  steps: HandStep[];
-  index: number;
-  inputs: [number, number, number];
-}>();
+const props = withDefaults(
+  defineProps<{
+    steps: HandStep[];
+    index: number;
+    inputs: [number, number, number];
+    palaceCount?: 6 | 9;
+  }>(),
+  { palaceCount: 6 },
+);
 
 const emit = defineEmits<{ skip: [] }>();
 
@@ -47,7 +51,7 @@ const finalPalace = computed<number | null>(() =>
     </div>
     <p class="panel__line">
       <template v-if="current">
-        第 {{ current.round + 1 }} 数 {{ inputs[current.round] }} · 落宫 {{ PALACES[current.palace] }}
+        第 {{ current.round + 1 }} 数 {{ inputs[current.round] }} · 落宫 {{ palaceName(current.palace, palaceCount) }}
       </template>
       <template v-else>
         起手
@@ -59,6 +63,7 @@ const finalPalace = computed<number | null>(() =>
         :now="current?.palace ?? null"
         :marks="marks"
         :final="finalPalace"
+        :palace-count="palaceCount"
       />
     </div>
     <div class="stage__actions">

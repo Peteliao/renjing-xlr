@@ -36,6 +36,10 @@ const headline = computed(() => {
         </p>
         <p class="seal__meta">
           <span class="seal__meta-part">{{ headline.meta }}</span>
+          <span
+            v-if="judgement.stageNames[2] !== headline.name"
+            class="seal__meta-part"
+          >三宫 {{ judgement.stageNames.join(" → ") }}</span>
           <span class="seal__meta-part">方位{{ judgement.direction }}</span>
           <span class="seal__meta-part">象色{{ judgement.color }}</span>
         </p>

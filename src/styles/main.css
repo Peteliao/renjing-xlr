@@ -369,10 +369,52 @@ body {
 /* ---------- 起课：模式 / 表单 / 掌区 ---------- */
 
 .calm__status {
-  margin: 0 0 0.75rem;
+  margin: 0;
   color: var(--mute);
   font-size: 0.8125rem;
   line-height: 1.4;
+}
+
+.calm__topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.calm__system {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.15rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.calm__system-btn {
+  min-height: 1.9rem;
+  padding: 0.2rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.calm__system-btn--on {
+  background: var(--accbg);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.calm__system-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
 }
 
 .calm__grid {
@@ -675,6 +717,13 @@ body {
 .palm__node-text {
   fill: var(--palm-node-text);
   font-size: 21px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.palm__node-order {
+  fill: var(--mute);
+  font-size: 14px;
   font-weight: 700;
   text-anchor: middle;
 }
@@ -1594,6 +1643,17 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.history__pills--palaces {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.history__pills--palaces .history__pill {
+  flex: 0 0 auto;
 }
 
 .history__pill {

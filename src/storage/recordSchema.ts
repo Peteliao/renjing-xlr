@@ -1,7 +1,8 @@
 import type { ProviderReport, ProviderStatus, EntropyReport } from "../core/entropy/types";
 import { lunarOfWallClock } from "../core/calendar/lunarOf";
 import { shichenOf } from "../core/calendar/shichen";
-import { chant, chantByTime } from "../core/divination/chant";
+import { chant, chantByTime, type PalaceCount } from "../core/divination/chant";
+import { findRulePack, palaceCountOf } from "../core/divination/rules";
 import type { DayBoundary, DivinationRecord, LunarSnapshot, RecordBase } from "../types/domain";
 
 export const SCHEMA_VERSION = 2;
@@ -235,33 +236,46 @@ function validateRecordDetailed(raw: unknown): RecordValidationReport {
       ];
     }
 
+    // 已知规则包按其 palaceCount 复算；未知包只做 0–8 下标容错并优雅放行。
+    const pack = findRulePack(ruleId);
+    const palaceCount: PalaceCount = pack ? palaceCountOf(pack) : 9;
+    const maxIndex = palaceCount - 1;
+
     const rawPalaces = asTriple(src.palaces, "palaces");
     const palaces: [number, number, number] = [
-      asInt(rawPalaces[0], "palaces[0]", 0, 5),
-      asInt(rawPalaces[1], "palaces[1]", 0, 5),
-      asInt(rawPalaces[2], "palaces[2]", 0, 5),
+      asInt(rawPalaces[0], "palaces[0]", 0, maxIndex),
+      asInt(rawPalaces[1], "palaces[1]", 0, maxIndex),
+      asInt(rawPalaces[2], "palaces[2]", 0, maxIndex),
     ];
-    const recomputed = chant(inputs[0], inputs[1], inputs[2]);
-    if (palaces[0] !== recomputed[0] || palaces[1] !== recomputed[1] || palaces[2] !== recomputed[2]) {
-      fail("palaces 与 inputs 复算结果不一致");
+    if (pack) {
+      const recomputed = chant(inputs[0], inputs[1], inputs[2], palaceCount);
+      if (
+        palaces[0] !== recomputed[0] ||
+        palaces[1] !== recomputed[1] ||
+        palaces[2] !== recomputed[2]
+      ) {
+        fail("palaces 与 inputs 复算结果不一致");
+      }
     }
 
     let timePalaces: [number, number, number] | undefined;
     if (src.timePalaces !== undefined) {
       const raw = asTriple(src.timePalaces, "timePalaces");
       const candidate: [number, number, number] = [
-        asInt(raw[0], "timePalaces[0]", 0, 5),
-        asInt(raw[1], "timePalaces[1]", 0, 5),
-        asInt(raw[2], "timePalaces[2]", 0, 5),
+        asInt(raw[0], "timePalaces[0]", 0, maxIndex),
+        asInt(raw[1], "timePalaces[1]", 0, maxIndex),
+        asInt(raw[2], "timePalaces[2]", 0, maxIndex),
       ];
-      let byTime: [number, number, number];
-      try {
-        byTime = chantByTime(lunar.month, lunar.day, lunar.shichen);
-      } catch {
-        fail("timePalaces 无法对照：lunar 非法");
-      }
-      if (candidate[0] !== byTime[0] || candidate[1] !== byTime[1] || candidate[2] !== byTime[2]) {
-        fail("timePalaces 与 chantByTime 复算结果不一致");
+      if (pack) {
+        let byTime: [number, number, number];
+        try {
+          byTime = chantByTime(lunar.month, lunar.day, lunar.shichen, palaceCount);
+        } catch {
+          fail("timePalaces 无法对照：lunar 非法");
+        }
+        if (candidate[0] !== byTime[0] || candidate[1] !== byTime[1] || candidate[2] !== byTime[2]) {
+          fail("timePalaces 与 chantByTime 复算结果不一致");
+        }
       }
       timePalaces = candidate;
     }

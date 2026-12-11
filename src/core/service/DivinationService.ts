@@ -4,7 +4,7 @@ import type { Clock } from "../calendar/Clock";
 import { lunarOf } from "../calendar/lunarOf";
 import { shichenOf } from "../calendar/shichen";
 import { chant, chantByTime } from "../divination/chant";
-import { DEFAULT_RULE_PACK, type RulePack } from "../divination/rules";
+import { DEFAULT_RULE_PACK, palaceCountOf, type RulePack } from "../divination/rules";
 import { DEFAULT_COLLECT_TIMEOUT_MS, EntropyManager } from "../entropy/EntropyManager";
 import { byteStream } from "../random/byteStream";
 import { mix } from "../random/mix";
@@ -49,7 +49,8 @@ export class DivinationService {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       const lunarDate = lunarOf(anchor, dayBoundary);
       const shichen = shichenOf(anchor.getHours());
-      const byTime = chantByTime(lunarDate.month, lunarDate.day, shichen);
+      const palaceCount = palaceCountOf(rules);
+      const byTime = chantByTime(lunarDate.month, lunarDate.day, shichen, palaceCount);
 
       let record: DivinationRecord;
       const base = {
@@ -75,7 +76,7 @@ export class DivinationService {
           mode: "numbers",
           numberSource: "manual",
           inputs: nums,
-          palaces: chant(...nums),
+          palaces: chant(...nums, palaceCount),
           timePalaces: byTime,
         };
       } else {
@@ -90,7 +91,7 @@ export class DivinationService {
           mode: "numbers",
           numberSource: "entropy",
           inputs: nums,
-          palaces: chant(...nums),
+          palaces: chant(...nums, palaceCount),
           timePalaces: byTime,
           entropy: env.report,
         };

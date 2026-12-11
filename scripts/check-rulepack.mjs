@@ -6,6 +6,9 @@ import ts from "typescript";
 const here = fileURLToPath(import.meta.url);
 const root = resolve(dirname(here), "..");
 
+/** 生产闸门必须覆盖的内置可启用规则包；缺 registration 也视为闸门失败。 */
+const REQUIRED_RULE_IDS = ["xiaoliu-v1", "xiaoliu-v1.1", "jiushen-v1"];
+
 function resolveSpec(fromFile, spec) {
   const base = resolve(dirname(fromFile), spec);
   for (const candidate of [base, `${base}.ts`, join(base, "index.ts")]) {
@@ -75,10 +78,11 @@ async function loadTs(entry) {
 
 /**
  * 规则包核验闸门：CI 命令行与 Vite buildStart 共用同一份实现。
- * 返回默认规则包元数据，供 dist/build-info.json 使用；失败项以数组返回，不直接退出进程。
+ * 生产模式校验 ALL_RULE_PACKS 中全部内置包的结构与 verified 状态；
+ * packs 覆盖项仅用于测试「某包被退回未核验时构建必须失败」。
  */
 export async function verifyRulePacks(options = {}) {
-  const { allowUnverified = false, log = () => {} } = options;
+  const { allowUnverified = false, log = () => {}, packs: packOverride } = options;
   const failures = [];
   const report = (label, issues) => {
     if (issues.length === 0) {
@@ -91,17 +95,20 @@ export async function verifyRulePacks(options = {}) {
   };
 
   const rules = await loadTs(join(root, "src/core/divination/rules.ts"));
-  const { RULE_PACKS, DEFAULT_RULE_ID, checkRulePack } = rules;
+  const { ALL_RULE_PACKS, DEFAULT_RULE_ID, checkRulePack } = rules;
 
-  if (!Array.isArray(RULE_PACKS) || typeof checkRulePack !== "function") {
-    throw new Error("rules.ts 未导出 RULE_PACKS / checkRulePack");
+  if (!Array.isArray(ALL_RULE_PACKS) || typeof checkRulePack !== "function") {
+    throw new Error("rules.ts 未导出 ALL_RULE_PACKS / checkRulePack");
   }
+
+  const packs = Array.isArray(packOverride) ? packOverride : ALL_RULE_PACKS;
 
   log("规则包结构校验：");
-  for (const pack of RULE_PACKS) {
-    report(`RULE_PACKS 中的 ${String(pack?.id)}`, checkRulePack(pack));
+  for (const pack of packs) {
+    report(`ALL_RULE_PACKS 中的 ${String(pack?.id)}`, checkRulePack(pack));
   }
 
+  // 目录扫描可发现未注册的实验包，防止文件遗落；发布闸门仍只认 ALL_RULE_PACKS。
   const rulepackDir = join(root, "rulepacks");
   for (const file of readdirSync(rulepackDir).filter((name) => name.endsWith(".ts"))) {
     const abs = join(rulepackDir, file);
@@ -115,23 +122,37 @@ export async function verifyRulePacks(options = {}) {
   }
 
   log(allowUnverified ? "生产发布闸门（预览模式：允许未核验）" : "生产发布闸门：");
-  const defaultPack = RULE_PACKS.find((pack) => pack?.id === DEFAULT_RULE_ID);
-  const verified = defaultPack?.verified === true;
-  if (!defaultPack) {
-    failures.push("默认规则包缺失");
-    log(`  ✗ 默认规则包 ${String(DEFAULT_RULE_ID)} 未在 RULE_PACKS 中注册`);
-  } else if (!verified) {
-    if (allowUnverified) {
-      log(`  ! 默认规则包 ${defaultPack.id} 的 verified !== true；预览模式放行，产物不得发布`);
-    } else {
-      failures.push("默认规则包未核验");
-      log(`  ✗ 默认规则包 ${defaultPack.id} 的 verified !== true，生产构建被拦截`);
-    }
-  } else {
-    log(`  ✓ 默认规则包 ${defaultPack.id} 已核验`);
+
+  const registeredIds = new Set(packs.map((pack) => String(pack?.id)));
+  const missing = REQUIRED_RULE_IDS.filter((id) => !registeredIds.has(id));
+  for (const id of missing) {
+    failures.push(`必需规则包 ${id} 未在 ALL_RULE_PACKS 中注册`);
+    log(`  ✗ 必需规则包 ${id} 未在 ALL_RULE_PACKS 中注册，生产构建被拦截`);
   }
 
-  return { failures, ruleId: String(DEFAULT_RULE_ID), verified, allowUnverified };
+  const unverified = packs.filter((pack) => pack?.verified !== true);
+  if (unverified.length > 0) {
+    for (const pack of unverified) {
+      const id = String(pack?.id);
+      const reason = `${id} 的 verified !== true，生产构建被拦截`;
+      if (allowUnverified) {
+        log(`  ! ${reason}；预览模式放行，产物不得发布`);
+      } else {
+        failures.push(reason);
+        log(`  ✗ ${reason}`);
+      }
+    }
+  } else if (missing.length === 0) {
+    log(`  ✓ 全部 ${packs.length} 个内置规则包已核验（${[...registeredIds].join("、")}）`);
+  }
+
+  return {
+    failures,
+    ruleId: String(DEFAULT_RULE_ID),
+    verified: unverified.length === 0 && missing.length === 0,
+    allowUnverified,
+    packIds: [...registeredIds],
+  };
 }
 
 const isCli = process.argv[1] !== undefined && resolve(process.argv[1]) === here;

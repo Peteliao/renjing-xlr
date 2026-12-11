@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { PALACES } from "../core/divination/palaces";
+import { NINE_PALACES, PALACES, palaceName } from "../core/divination/palaces";
 import type { PalmMark } from "../ui/handPath";
 
 const props = withDefaults(
@@ -10,12 +10,14 @@ const props = withDefaults(
     marks?: readonly PalmMark[];
     final?: number | null;
     charge?: boolean;
+    /** 六宫外圈或九宫九宫格 */
+    palaceCount?: 6 | 9;
   }>(),
-  { lit: () => [], now: null, marks: () => [], final: null, charge: false },
+  { lit: () => [], now: null, marks: () => [], final: null, charge: false, palaceCount: 6 },
 );
 
-/** 左手掌心朝前、大拇指在左；顺时针绕一圈，与 PALACES 下标同序。 */
-const NODES = [
+/** 六神：掌心向内，顺时针一圈，与 PALACES 下标同序。 */
+const SIX_NODES = [
   { x: 205, y: 420 },
   { x: 205, y: 228 },
   { x: 292, y: 188 },
@@ -24,9 +26,25 @@ const NODES = [
   { x: 292, y: 412 },
 ] as const;
 
+/**
+ * 九神：按示例图的后天八卦洛书排布，下标仍是推演序号（大安=0…天德=8），
+ * 视觉位置为食指（列 1）/中指（列 2）/无名指（列 3）指上、指中、指根。
+ */
+const NINE_NODES = [
+  { x: 212, y: 318 }, // 0 大安 · 食指中节（震 · 东）
+  { x: 212, y: 218 }, // 1 留连 · 食指上节（巽 · 东南）
+  { x: 296, y: 188 }, // 2 速喜 · 中指上节（离 · 南）
+  { x: 382, y: 318 }, // 3 赤口 · 无名指中节（兑 · 西）
+  { x: 296, y: 412 }, // 4 小吉 · 中指下节（坎 · 北）
+  { x: 296, y: 302 }, // 5 空亡 · 中指中节（中宫）
+  { x: 382, y: 218 }, // 6 病符 · 无名指上节（坤 · 西南）
+  { x: 212, y: 420 }, // 7 桃花 · 食指下节（艮 · 东北）
+  { x: 382, y: 420 }, // 8 天德 · 无名指下节（乾 · 西北）
+] as const;
+
 const CREASES = [
   "M 172,535 C 225,565 265,645 262,745",
-  "M 182,532 C 265,540 345,575 415,625",
+  "M 182,532 C 265,540 345,575 418,638",
   "M 465,545 C 395,525 325,505 265,488",
   "M 110,488 C 122,482 132,475 138,468",
   "M 145,548 C 165,555 180,572 192,592",
@@ -55,33 +73,38 @@ const JOINTS = [
 ];
 
 const ORDER = ["初", "中", "终"];
-// 多轮同落一宫时逐枚展示，按落宫顺序轮换徽标方位，避免「三」被覆盖。
-const MARK_OFFSETS = [
-  [22, -22],
-  [-24, -22],
-  [22, 24],
-] as const;
+const nodes = computed(() => (props.palaceCount === 9 ? NINE_NODES : SIX_NODES));
+const names = computed(() => (props.palaceCount === 9 ? NINE_PALACES : PALACES));
+const label = computed(
+  () => `左手掌${props.palaceCount === 9 ? "九宫" : "六宫"}：${names.value.join("、")}`,
+);
 
 const litSet = computed(() => new Set(props.lit));
-const markSlots = computed(() =>
-  props.marks.map((mark, index) => {
-    const node = NODES[mark.palace];
-    const seen = props.marks.slice(0, index).filter((other) => other.palace === mark.palace).length;
-    const [dx, dy] = MARK_OFFSETS[seen % MARK_OFFSETS.length];
-    return {
-      key: `${mark.palace}-${mark.order}`,
-      x: node.x + dx,
-      y: node.y + dy,
-      text: ORDER[mark.order - 1] ?? String(mark.order),
-    };
-  }),
-);
 const trail = computed(() => {
-  const points = props.marks.map((mark) => NODES[mark.palace]);
-  return points.length >= 2 ? points.map((node) => `${node.x},${node.y}`).join(" ") : "";
+  if (props.marks.length <= 1) return "";
+  return props.marks
+    .flatMap((mark) => {
+      const node = nodes.value[mark.palace];
+      return node ? [`${node.x},${node.y}`] : [];
+    })
+    .join(" ");
 });
 
-const label = `左手掌六宫：${PALACES.join("、")}`;
+const markSlots = computed(() =>
+  props.marks.flatMap((mark) => {
+    const node = nodes.value[mark.palace];
+    if (!node) return [];
+    const offset = 26;
+    return [
+      {
+        key: `${mark.order}-${mark.palace}`,
+        x: node.x + offset,
+        y: node.y - offset,
+        text: ORDER[mark.order - 1] ?? String(mark.order),
+      },
+    ];
+  }),
+);
 </script>
 
 <template>
@@ -93,19 +116,19 @@ const label = `左手掌六宫：${PALACES.join("、")}`;
   >
     <path
       class="palm__skin"
-      d="M 195,856 L 195,775 C 195,725 140,665 112,590 C 92,535 65,480 48,440 C 38,415 52,395 72,400 C 95,405 118,445 142,495 C 152,515 162,530 170,535 C 172,445 174,310 176,225 C 177,190 233,190 234,225 C 236,305 238,410 241,458 C 245,462 251,462 255,458 C 258,395 260,265 262,182 C 263,145 321,145 322,182 C 324,265 326,395 329,458 C 333,462 339,462 343,458 C 346,405 348,305 350,225 C 351,190 407,190 408,225 C 410,310 412,425 415,478 C 419,482 425,482 429,478 C 433,435 436,355 439,305 C 441,272 493,272 494,305 C 496,385 495,495 485,575 C 475,655 435,715 418,775 L 418,856 Z"
+      d="M 195,860 L 195,770 C 195,718 155,662 128,588 C 106,535 72,482 52,442 C 40,418 55,398 76,404 C 100,410 124,450 148,500 C 158,520 168,534 178,540 C 180,445 182,295 184,202 C 185,165 239,165 240,202 C 242,292 244,408 247,466 C 251,470 257,470 261,466 C 264,392 266,248 268,158 C 269,120 325,120 326,158 C 328,248 330,392 333,466 C 337,470 343,470 347,466 C 350,398 352,292 354,202 C 355,165 409,165 410,202 C 412,295 414,420 417,478 C 421,482 427,482 431,478 C 435,432 438,358 441,310 C 443,276 493,276 494,310 C 496,390 495,498 484,578 C 473,658 432,716 415,770 L 415,860 Z"
     />
     <g class="palm__crease">
       <path
         v-for="(d, index) in CREASES"
-        :key="index"
+        :key="`crease-${index}`"
         :d="d"
       />
     </g>
     <g class="palm__joint">
       <path
         v-for="(d, index) in JOINTS"
-        :key="index"
+        :key="`joint-${index}`"
         :d="d"
       />
     </g>
@@ -136,7 +159,7 @@ const label = `左手掌六宫：${PALACES.join("、")}`;
     </g>
 
     <g
-      v-for="(node, palace) in NODES"
+      v-for="(node, palace) in nodes"
       :key="palace"
       class="palm__node"
       :class="{
@@ -153,13 +176,19 @@ const label = `左手掌六宫：${PALACES.join("、")}`;
       />
       <circle
         class="palm__node-ring"
-        r="28"
+        :r="palaceCount === 9 ? 25 : 28"
       />
       <text
         class="palm__node-text"
-        y="7.5"
-      >{{ PALACES[palace] }}</text>
+        :y="palaceCount === 9 ? 6.5 : 7.5"
+      >{{ palaceName(palace, palaceCount) }}</text>
+      <text
+        v-if="palaceCount === 9"
+        class="palm__node-order"
+        y="-17"
+      >{{ palace + 1 }}</text>
     </g>
+
     <g
       v-for="slot in markSlots"
       :key="slot.key"

@@ -1,18 +1,21 @@
 import type { Plugin } from "vite";
 import { describe, expect, it } from "vitest";
+import { ALL_RULE_PACKS } from "../../src/core/divination/rules";
 import { createBuildPlugin } from "../../scripts/build-plugin.ts";
+import { verifyRulePacks } from "../../scripts/check-rulepack.mjs";
 
 interface EmittedFile {
   fileName?: string;
   source?: string | Uint8Array;
 }
 
-function buildPlugin(): Plugin {
+function buildPlugin(packs?: readonly unknown[]): Plugin {
   return createBuildPlugin({
     root: process.cwd(),
     base: "/",
     appVersion: "1.0.0",
     allowUnverified: false,
+    packs,
   });
 }
 
@@ -81,5 +84,28 @@ describe("构建插件与 Service Worker", () => {
       verified: true,
     });
     expect(sw).not.toContain("build-info.json");
+  });
+
+  it("正式闸门覆盖全部三个内置规则包", async () => {
+    const lines: string[] = [];
+    const result = await verifyRulePacks({ log: (line) => lines.push(line) });
+    expect(result.failures).toEqual([]);
+    expect(result.verified).toBe(true);
+    expect(result.packIds).toEqual(["xiaoliu-v1", "xiaoliu-v1.1", "jiushen-v1"]);
+    expect(lines.join("\n")).toContain("全部 3 个内置规则包已核验");
+  });
+
+  it("jiushen-v1 被改回未核验时正式构建必须失败", async () => {
+    const packs = ALL_RULE_PACKS.map((pack) =>
+      pack.id === "jiushen-v1" ? { ...pack, verified: false } : pack,
+    );
+    const start = buildPlugin(packs).buildStart as unknown as (this: unknown) => unknown | Promise<unknown>;
+    await expect(start.call({})).rejects.toThrow(/jiushen-v1.*verified !== true/);
+  });
+
+  it("ALL_RULE_PACKS 缺少 jiushen-v1 时正式构建也必须失败", async () => {
+    const packs = ALL_RULE_PACKS.filter((pack) => pack.id !== "jiushen-v1");
+    const start = buildPlugin(packs).buildStart as unknown as (this: unknown) => unknown | Promise<unknown>;
+    await expect(start.call({})).rejects.toThrow(/必需规则包 jiushen-v1 未在 ALL_RULE_PACKS 中注册/);
   });
 });

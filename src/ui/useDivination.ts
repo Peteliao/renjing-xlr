@@ -5,6 +5,7 @@ import { EntropyManager } from "../core/entropy/EntropyManager";
 import { InteractionProvider } from "../core/entropy/InteractionProvider";
 import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
 import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
+import { DEFAULT_RULE_PACK, findRulePack, palaceCountOf, type RulePack } from "../core/divination/rules";
 import {
   HistoryStore,
   type ImportPlan,
@@ -95,7 +96,8 @@ export function useDivination() {
   }
 
   function startFinger(target: DivinationRecord): void {
-    const plan = handPlan(target.inputs);
+    const pack = findRulePack(target.ruleId);
+    const plan = handPlan(target.inputs, pack ? palaceCountOf(pack) : 6);
     steps.value = plan.steps;
     stepIndex.value = 0;
     phase.value = "finger";
@@ -110,7 +112,7 @@ export function useDivination() {
     }, stepIntervalMs(plan.steps.length));
   }
 
-  async function start(req: DivineRequest): Promise<void> {
+  async function start(req: DivineRequest, rules: RulePack = DEFAULT_RULE_PACK): Promise<void> {
     if (running.value) return;
 
     running.value = true;
@@ -129,13 +131,16 @@ export function useDivination() {
 
     controller = new AbortController();
     try {
-      const outcome = await service.divine({
-        ...req,
-        signal: controller.signal,
-        onPersistStart: () => {
-          persisting.value = true;
+      const outcome = await service.divine(
+        {
+          ...req,
+          signal: controller.signal,
+          onPersistStart: () => {
+            persisting.value = true;
+          },
         },
-      });
+        rules,
+      );
       record.value = outcome.record;
       saved.value = outcome.saved;
       saveError.value = outcome.saveError;

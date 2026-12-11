@@ -7,20 +7,26 @@ import { HOLD_THRESHOLD_MS, PressHold } from "../ui/pressHold";
 import type { DivineMode } from "../ui/useDivination";
 import HandPalm from "./HandPalm.vue";
 
-const props = defineProps<{
-  lunar: LunarSnapshot;
-  dayBoundary: DayBoundary;
-  mode: DivineMode;
-  question: string;
-  manualNumbers: [string, string, string];
-  busy: boolean;
-  interaction: InteractionProvider;
-}>();
+const props = withDefaults(
+  defineProps<{
+    lunar: LunarSnapshot;
+    dayBoundary: DayBoundary;
+    mode: DivineMode;
+    question: string;
+    manualNumbers: [string, string, string];
+    busy: boolean;
+    interaction: InteractionProvider;
+    /** 当前掌诀体系；切换只影响新起的一课 */
+    system?: "six" | "nine";
+  }>(),
+  { system: "six" },
+);
 
 const emit = defineEmits<{
   "update:mode": [value: DivineMode];
   "update:question": [value: string];
   "update:manualNumbers": [value: [string, string, string]];
+  "update:system": [value: "six" | "nine"];
   start: [];
   holdCommit: [];
   invalidManual: [];
@@ -129,9 +135,34 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="panel calm">
-    <p class="calm__status">
-      {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
-    </p>
+    <div class="calm__topline">
+      <p class="calm__status">
+        {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
+      </p>
+      <fieldset class="calm__system">
+        <legend class="visually-hidden">
+          掌诀体系
+        </legend>
+        <button
+          class="calm__system-btn"
+          :class="{ 'calm__system-btn--on': system === 'six' }"
+          type="button"
+          :aria-pressed="system === 'six'"
+          @click="emit('update:system', 'six')"
+        >
+          传统六神
+        </button>
+        <button
+          class="calm__system-btn"
+          :class="{ 'calm__system-btn--on': system === 'nine' }"
+          type="button"
+          :aria-pressed="system === 'nine'"
+          @click="emit('update:system', 'nine')"
+        >
+          九神九宫
+        </button>
+      </fieldset>
+    </div>
 
     <div class="calm__question-wrap">
       <label
@@ -238,7 +269,10 @@ onBeforeUnmount(() => {
           @pointercancel="onPointerUp"
           @pointerleave="onPointerUp"
         >
-          <HandPalm charge />
+          <HandPalm
+            charge
+            :palace-count="system === 'nine' ? 9 : 6"
+          />
           <div
             class="palm__focus"
             aria-hidden="true"

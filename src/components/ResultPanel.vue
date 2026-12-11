@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import type { DivinationRecord } from "../types/domain";
 import type { PalmMark } from "../ui/handPath";
+import { findRulePack, palaceCountOf } from "../core/divination/rules";
 import {
   entropyLines,
   entropySummary,
@@ -10,6 +11,7 @@ import {
   rulePackKnown,
   sealJudgement,
   shareText,
+  shareTitle,
   timeFacts,
 } from "../ui/present";
 import HandPalm from "./HandPalm.vue";
@@ -30,6 +32,10 @@ const sharing = ref(false);
 const views = computed(() => palaceViews(props.record));
 const known = computed(() => rulePackKnown(props.record));
 const judgement = computed(() => sealJudgement(props.record));
+const palaceCount = computed<6 | 9>(() => {
+  const pack = findRulePack(props.record.ruleId);
+  return pack ? palaceCountOf(pack) : 9;
+});
 const facts = computed(() => timeFacts(props.record));
 const lines = computed(() => (props.record.entropy ? entropyLines(props.record.entropy) : []));
 const summary = computed(() => (props.record.entropy ? entropySummary(props.record.entropy) : ""));
@@ -92,7 +98,7 @@ function downloadShareImage(): void {
   context.strokeRect(28, 28, width - 56, height - 56);
   context.fillStyle = "#253d34";
   context.font = "600 34px serif";
-  context.fillText("壬境 · 小六壬判笺", 56, 96);
+  context.fillText(shareTitle(props.record), 56, 96);
   context.font = "22px sans-serif";
   context.fillStyle = "#40594f";
 
@@ -187,6 +193,7 @@ async function nativeShare(): Promise<void> {
             :lit="record.palaces"
             :marks="marks"
             :final="record.palaces[2]"
+            :palace-count="palaceCount"
           />
         </div>
 

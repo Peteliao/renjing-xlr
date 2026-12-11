@@ -1,8 +1,9 @@
 import type { EntropyReport, ProviderStatus } from "../core/entropy/types";
-import { PALACES } from "../core/divination/palaces";
+import { palaceName } from "../core/divination/palaces";
 import {
   DIMENSION_KEYS,
   findRulePack,
+  palaceCountOf,
   type ColorType,
   type DimensionKey,
   type Direction,
@@ -49,7 +50,7 @@ export function palaceViews(record: DivinationRecord): PalaceView[] {
           deity: spec.deity,
           summary: spec.summary,
         }
-      : { index, name: PALACES[index] };
+      : { index, name: palaceName(index, 9) };
   });
 }
 
@@ -80,6 +81,8 @@ export interface SealDimension {
 export interface SealJudgement {
   /** 主落宫 · 六神五行 · 吉凶 */
   headline: string;
+  /** 三宫名（按体系取六宫或九宫名） */
+  stageNames: [string, string, string];
   direction: Direction;
   color: ColorType;
   /** 归宿宫的传统意象趣味附参 */
@@ -98,16 +101,22 @@ export function sealJudgement(record: DivinationRecord): SealJudgement | undefin
   if (!pack) return undefined;
 
   const [p1, p2, p3] = record.palaces;
+  const count = palaceCountOf(pack);
   const first = pack.palaces[p1];
   const process = pack.palaces[p2];
   const main = pack.palaces[p3];
+  const palaceText = (index: number): string => palaceName(index, count);
   if (!first || !process || !main) return undefined;
 
   const pair = pack.pairs.find((item) => item.from === p2 && item.to === p3);
   if (!pair) return undefined;
 
   return {
-    headline: `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
+    headline:
+      count === 9
+        ? `${main.name} · ${main.trigram ?? main.deity}${main.element} · ${main.auspice}`
+        : `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
+    stageNames: [palaceText(p1), palaceText(p2), palaceText(p3)],
     direction: main.direction,
     color: main.color,
     extras: main.extras,
@@ -202,10 +211,12 @@ export function timeFacts(record: DivinationRecord): TimeFact[] {
   const unverifiedNote = lunarRechecked ? undefined : timezoneUnverifiedText(record.timezone);
   const date = new Date(record.anchor);
   const utcText = Number.isNaN(date.getTime()) ? record.anchor : date.toISOString();
+  const timePack = findRulePack(record.ruleId);
+  const timeCount = timePack ? palaceCountOf(timePack) : 9;
   const compare = record.mode === "time"
     ? "本次即时间起课"
     : record.timePalaces
-      ? `${record.timePalaces.map((index) => PALACES[index]).join(" → ")}（三数 ${record.inputs.join(" · ")}）`
+      ? `${record.timePalaces.map((index) => palaceName(index, timeCount)).join(" → ")}（三数 ${record.inputs.join(" · ")}）`
       : "—";
 
   return [
@@ -273,12 +284,18 @@ export interface ShareText {
   hasQuestion: boolean;
 }
 
+/** 分享图与文本共用的眉题：按记录所属体系取名。 */
+export function shareTitle(record: DivinationRecord): string {
+  const pack = findRulePack(record.ruleId);
+  return pack && palaceCountOf(pack) === 9 ? "壬境 · 九神判笺" : "壬境 · 小六壬判笺";
+}
+
 /** 判笺分享文案：绝不拼接 record.question。 */
 export function shareText(record: DivinationRecord): ShareText {
   const judgement = sealJudgement(record);
   const names = palaceViews(record).map((view) => view.name).join(" → ");
   const lines = [
-    "壬境 · 小六壬判笺",
+    shareTitle(record),
     `${modeLabel(record)} · 三宫 ${names}`,
     `入宫三数 ${record.inputs.join(" · ")}`,
   ];

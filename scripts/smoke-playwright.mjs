@@ -40,6 +40,28 @@ async function startDivination(page) {
   await page.getByRole("heading", { name: "结果" }).waitFor({ timeout: 30_000 });
 }
 
+async function switchToNineAndDivine(page) {
+  const restart = page.getByRole("button", { name: "再起一课" });
+  if (await restart.isVisible().catch(() => false)) await restart.click();
+  await page.getByRole("button", { name: "九神九宫" }).click();
+  await page.locator('input[name="mode"][value="time"]').check({ force: true });
+  await page.getByRole("button", { name: "即刻起课" }).click();
+
+  await page.getByRole("heading", { name: "掐指" }).waitFor({ timeout: 30_000 });
+  const marks = await page.locator(".palm__node-order").count();
+  assert.equal(marks, 9, "九神切盘后手掌应渲染九个指节序号");
+  const skip = page.getByRole("button", { name: "跳过动画" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.getByRole("heading", { name: "结果" }).waitFor({ timeout: 30_000 });
+
+  const headline = await page.locator(".seal__headline").textContent();
+  const meta = await page.locator(".seal__meta").textContent();
+  assert.match(headline ?? "", /大安|留连|速喜|赤口|小吉|空亡|病符|桃花|天德/);
+  assert.ok(meta?.includes("方位") && meta.includes("象色"), "批封眉题应保留方位与象色");
+  assert.equal(await page.evaluate(() => localStorage.getItem("renjing.system")), "nine");
+  console.log("✓ 九神九宫切盘、九节点掐指与批封眉题正常，偏好已持久化");
+}
+
 let browser;
 try {
   await waitForServer();
@@ -71,6 +93,8 @@ try {
 
   await startDivination(page);
   console.log("✓ 在线起课正常");
+
+  await switchToNineAndDivine(page);
 
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });

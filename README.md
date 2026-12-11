@@ -1,10 +1,10 @@
 # 壬境 RenJing · 小六壬环境起课系统
 
-**壬境（RenJing）** 是一个纯前端、零后端的小六壬起课 PWA：把「以时为基、以境为引」落实为三种取数方式——环境熵报数、时间起课、手动报数——再按公开的小六壬规则推演六宫。所有计算在本机完成，无账号、无上传、无第三方分析，断网也能继续起课与查看历史。
+**壬境（RenJing）** 是一个纯前端、零后端的小六壬起课 PWA：把「以时为基、以境为引」落实为三种取数方式——环境熵报数、时间起课、手动报数——再按所选体系推演传统六神六宫或九神九宫。所有计算在本机完成，无账号、无上传、无第三方分析，断网也能继续起课与查看历史。
 
 > **在线正式版：<https://peteliao.github.io/renjing-xlr/>**
 > 
-> 当前为 **已核验正式版**，版本定性为 **RenJing Xiaoliu v1.1 · 项目作者核验版**：默认规则包为 `xiaoliu-v1.1`（`verified: true`），底稿见 `docs/rulepack-xiaoliu-v1.1.md`；`xiaoliu-v1` 保留为只读历史兼容包。发布产物由 Vite `buildStart` 内的规则包闸门校验通过后生成。版本演进、传本异文与冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
+> 当前为 **已核验正式版**：默认规则包为 `xiaoliu-v1.1`（`verified: true`，底稿见 `docs/rulepack-xiaoliu-v1.1.md`）；九神九宫 `jiushen-v1`（`verified: true`）已由项目所有者签字放行，可在起课页切换，底稿见 [《九神小六壬核验底稿》](docs/rulepack-jiushen-v1.md)；`xiaoliu-v1` 保留为只读历史兼容包。发布产物由 Vite `buildStart` 内的规则包闸门统一校验 `ALL_RULE_PACKS` 三个内置包，全部结构合法且已核验才生成。版本演进、传本异文与冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -32,6 +32,17 @@
 
 小六壬的落宫由三数依次顺数决定：首数定位起点，后两数在上一步基础上继续数，最终停在六宫之一。如果在「落宫」上再叠加随机偏移，结果会同时失去术数规则的意义与可复现性——既无法解释为什么停在这一宫，也无法用同一组输入复盘。壬境因此只随机化**取数环节**（环境熵/时间/手报），推演部分严格按规则包执行，并保留每一步的中间宫位。
 
+## 两种掌诀体系
+
+起课页顶行可在「传统六神」与「九神九宫」间紧凑切换，偏好仅存本机；切换只影响新起的一课，已保存记录始终按自身 `ruleId` 复算与展示。
+
+| 体系 | 规则包 | 宫数 / 合批 | 掌位 | 核验底稿 |
+| --- | --- | --- | --- | --- |
+| 传统六神（默认） | `xiaoliu-v1.1`（`xiaoliu-v1` 为只读历史包） | 6 宫 / 36 组 | 左手六节外圈顺时针 | `docs/rulepack-xiaoliu-v1.1.md`、`docs/rulepack-xiaoliu-v1.md` |
+| 九神九宫 | `jiushen-v1` | 9 宫 / 81 组 | 后天八卦洛书九宫，铺满三指九节 | [docs/rulepack-jiushen-v1.md](docs/rulepack-jiushen-v1.md) |
+
+两种体系共用相同的三种取数方式与可复现推演：报数仍取 1–36（对 6 与 9 都无取模偏置），九神按 `mod 9` 接力。关键口径差异是传统六神留连属水，九神按巽宫属木；九神另有坤土病符、艮土桃花与乾金天德。历史页最终落宫筛选覆盖全部九宫，批封眉题显示八卦、方位与象色。
+
 ## 三种起课方式
 
 | 模式            | 取数方式                                                                                         | 同刻可复现 | 适合          |
@@ -40,11 +51,11 @@
 | **时间起课**      | 取农历月、日与时辰（子时 = 1 … 亥时 = 12），支持 00:00 午夜换日与 23:00 子初换日两种口径                                    | 是     | 按时辰起课、对照与复盘 |
 | **手动报数**      | 自报 1–999 的三个整数                                                                               | 是     | 复现、学习、与他人对照 |
 
-三种模式最后都进入同一套落宫规则：首数定起点，后两数依次顺数，产出初、中、终三宫；批语以终宫为主，同时展示中间宫位、五维附参与 36 组日加时合批。
+三种模式最后都进入当前体系的落宫规则：首数定起点，后两数依次顺数，产出初、中、终三宫；批语以终宫为主，同时展示中间宫位、五维附参与对应体系的 36 组（六神）或 81 组（九神）日加时合批。
 
 ## 记录、导入与分享
 
-- 历史页顶部提供关键字搜索（所问之事或宫位名），并可按起课模式与最终落宫轻量筛选，手机竖屏单手可操作。
+- 历史页顶部提供关键字搜索（所问之事或宫位名），并可按起课模式与最终落宫轻量筛选；落宫胶囊覆盖九神新增的病符、桃花、天德，窄屏横滑不撑破 375px 宽度。
 - 导入 JSON 先做只读试算：预览「即将新增 / 重复跳过 / 拒绝」条数与拒绝原因；大包裹每 200 条汇报一次进度并让出主线程，可先导出当前备份，确认后才单事务原子写入。导入记录在历史列表与详情中轻量标注「来自导入」；导出信封带 `appVersion`、`exportedAt` 与该来源标记，旧备份仍可导入。
 - 课课明细展示本地公历精确时刻、IANA 时区、农历年月日与闰月、时辰、换日口径及时间起课对照三数；导入记录若使用当前设备 `Intl` 不识别的时区，会明确标注「原时区在当前设备无法核验时间依据，已跳过农历交叉核验」，并在导入报告中计入未核验条数；只要农历交叉核验无法完成（含意外格式化结果）都会标注，不再静默视为完全核验。
 - 结果页支持复制判笺文本、保存纯前端 Canvas PNG 或调用系统分享；默认**不包含「所问之事」**，全程无外链请求。
@@ -56,7 +67,7 @@
 | 前端栈 | Vue 3.5 + TypeScript 5.9 + Vite 8，无 UI 框架、无运行时外部资源                                                    |
 | 后端  | 无。页面不发起任何第三方网络请求，无统计与埋点                                                                               |
 | 取数  | Web Crypto CSPRNG + 环境采样，SHA-256 混合、拒绝采样消除取模偏差；**不是 TRNG**                                            |
-| 规则  | `rulepacks/xiaoliu-v1.ts` 为只读历史包，`rulepacks/xiaoliu-v1.1.ts` 为当前默认；Vite `buildStart` 调用 `scripts/check-rulepack.mjs` 校验结构与核验状态 |
+| 规则  | `rulepacks/xiaoliu-v1.ts` 只读历史包，`rulepacks/xiaoliu-v1.1.ts` 默认，`rulepacks/jiushen-v1.ts` 九神体系；Vite `buildStart` 调用 `scripts/check-rulepack.mjs` 校验 `ALL_RULE_PACKS` 全部结构与核验状态 |
 | 农历  | `lunar-javascript`，覆盖闰月与 00:00 / 23:00 换日；含与香港天文台样本及 ICU 的交叉测试                                        |
 | 历史  | IndexedDB 本地保存；默认不存所问之事；导入 JSON 走字段白名单与上限校验（5 MB / 5000 条）                                            |
 | CSP | 严格 CSP：`default-src 'self'; script-src 'self'; style-src 'self'; …`；构建产物内联 `<script>` / `<style>` 为 0 |
@@ -79,7 +90,7 @@
 
 ### 4. 规则包核验状态如何确认？
 
-当前版本为 **RenJing Xiaoliu v1.1 · 项目作者核验版**：默认规则包 `xiaoliu-v1.1` 已完成人工终审，`verified` 为 `true`；固定措辞、客观化叙述与推导校验见 `docs/rulepack-xiaoliu-v1.1.md`，v1.0 历史包底稿见 `docs/rulepack-xiaoliu-v1.md`。`npm run build`（包括直接执行 `npx vite build`）都会在 `buildStart` 校验规则包结构与核验状态，通过后才能产出发布包，并写出 `dist/build-info.json` 供 CI 断言；只有显式设置 `VITE_ALLOW_UNVERIFIED_RULES=1` 的 `npm run build:preview` 可放行未核验包，产物不得发布。该定名表示工程与作者审阅通过，不宣称已完成古籍逐页校勘；版本冻结与传本异文说明见 [规则溯源与版本规范](docs/rule-provenance-and-versioning.md)。
+当前默认版本为 **RenJing Xiaoliu v1.1 · 项目作者核验版**（`xiaoliu-v1.1`），九神体系 **RenJing Jiushin v1 · 项目作者核验版**（`jiushen-v1`）亦已签字放行，二者 `verified` 均为 `true`；底稿分别见 `docs/rulepack-xiaoliu-v1.1.md` 与 [docs/rulepack-jiushen-v1.md](docs/rulepack-jiushen-v1.md)，v1.0 历史包底稿见 `docs/rulepack-xiaoliu-v1.md`。`npm run build`（包括直接执行 `npx vite build`）都会在 `buildStart` 校验 `ALL_RULE_PACKS` 中全部三个内置包：结构合法、缺一不可、且全部已核验才产出发布包；任一包退回 `verified: false` 或从注册中缺失，正式构建立即失败。`dist/build-info.json` 供 CI 断言；只有显式设置 `VITE_ALLOW_UNVERIFIED_RULES=1` 的 `npm run build:preview` 可放行未核验包，产物不得发布。该定名表示工程与作者审阅通过，不宣称已完成古籍逐页校勘；版本冻结与传本异文说明见 [规则溯源与版本规范](docs/rule-provenance-and-versioning.md)。
 
 ### 5. GitHub Pages 上为什么没有严格 CSP 响应头？
 
@@ -94,7 +105,7 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest 全量单测（含构建插件与 SW 版本测试）
+npm test               # Vitest 全量单测：25 个文件 / 214 项（含构建闸门与 SW 版本测试）
 npm run build          # 正式构建；buildStart 规则包闸门校验通过后放行
 npm run build:preview  # 预览构建；仅此显式环境变量可放行未核验规则包，产物不得发布
 ```
@@ -141,14 +152,14 @@ src/
   core/entropy/     环境采样、熵报告与 CSPRNG 混合
   core/random/      字节流、哈希混合、拒绝采样、ID
   core/calendar/    农历、时辰、换日口径
-  core/divination/  六宫规则、歌诀、规则包类型
+  core/divination/  宫位、生克、规则包类型与推演算法
   core/service/     起课编排与记录生成
   storage/          IndexedDB 历史、导入字段校验
   ui/               手势路径、按压判定、展示逻辑
   components/       Vue 组件（掌诀、批封、历史、说明）
   styles/           全局样式与设计变量
 public/             manifest、图标、robots、sitemap、_headers
-rulepacks/          xiaoliu-v1.ts（只读历史包）与 xiaoliu-v1.1.ts（当前默认）
+rulepacks/          xiaoliu-v1.ts（只读历史包）、xiaoliu-v1.1.ts（默认）、jiushen-v1.ts（九神九宫）
 scripts/            规则包门禁、构建/SW 插件、图标生成、CSP 静态服务
 tests/              覆盖构建、熵、随机、日历、规则、存储、UI
 .github/workflows/  GitHub Pages 部署
