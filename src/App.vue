@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import CalmPanel from "./components/CalmPanel.vue";
 import CollectStage from "./components/CollectStage.vue";
 import HandStage from "./components/HandStage.vue";
@@ -31,8 +31,6 @@ import {
   type ThemePreference,
 } from "./ui/theme";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
-
-const PromoWorkbench = defineAsyncComponent(() => import("./components/PromoWorkbench.vue"));
 
 const {
   interaction,
@@ -81,7 +79,6 @@ function setSystem(value: "six" | "nine"): void {
 }
 
 const tab = ref<"divine" | "history" | "settings">("divine");
-const promoOpen = ref(false);
 const system = ref<"six" | "nine">(initialSystem());
 const selectedRules = computed(() => (system.value === "nine" ? RULE_JIUSHEN_V1 : DEFAULT_RULE_PACK));
 
@@ -124,16 +121,6 @@ function restart(): void {
 function restartFromHistory(): void {
   tab.value = "divine";
   restart();
-}
-
-async function openPromo(): Promise<void> {
-  tab.value = "settings";
-  promoOpen.value = true;
-  await nextTick();
-  document.querySelector(".promo-workbench")?.scrollIntoView({
-    behavior: reducedMotion.value ? "auto" : "smooth",
-    block: "start",
-  });
 }
 
 function submit(): void {
@@ -267,7 +254,6 @@ onBeforeUnmount(() => {
         <HelpDialog
           class="tabs__help"
           :label="t('说明')"
-          @open-promo="openPromo"
         />
       </div>
     </div>
@@ -354,21 +340,6 @@ onBeforeUnmount(() => {
         <p class="settings__lead">
           {{ t("仅影响本次设备及后续起课，不改变已保存的历史记录。") }}
         </p>
-        <div class="promo-entry">
-          <p class="promo-entry__eyebrow">
-            {{ t("分享壬境") }}
-          </p>
-          <h3>{{ t("推广海报与文案") }}</h3>
-          <p>{{ t("生成双体系掌诀、展笺见批、隐私离线三套海报，一键复制文案或保存高清 PNG。") }}</p>
-          <button
-            class="button button--primary"
-            type="button"
-            @click="promoOpen = !promoOpen"
-          >
-            {{ promoOpen ? t("收起推广工作台") : t("打开推广工作台") }}
-          </button>
-        </div>
-        <PromoWorkbench v-if="promoOpen" />
         <label class="check">
           <input
             type="checkbox"

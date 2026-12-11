@@ -76,10 +76,6 @@
 - 课课明细展示本地公历精确时刻、IANA 时区、农历年月日与闰月、时辰、换日口径及时间起课对照三数；导入记录若使用当前设备 `Intl` 不识别的时区，会明确标注「原时区在当前设备无法核验时间依据，已跳过农历交叉核验」，并在导入报告中计入未核验条数；只要农历交叉核验无法完成（含意外格式化结果）都会标注，不再静默视为完全核验。
 - 结果页支持复制判笺文本、保存纯前端 Canvas PNG 或调用系统分享；默认**不包含「所问之事」**，全程无外链请求。
 
-## 推广海报与文案
-
-设置页顶部「分享壬境」卡片（或 `?` 起课说明底部入口）可打开异步懒加载的推广工作台：3 套功能主题 × 宣纸浅色 / 玄青深色 × 简体 / 繁体，实时绘制 900×1500（2× 高清）竖版海报与配套文案。二维码由 `uqr` 在本地生成，深色海报保留浅色静区；网址默认取正式线上地址，本地调试自动兜底且可微调后重置。文案简繁人工精校并自动替换 `{{URL}}`，仅用 Canvas / `toBlob` 与系统分享，不增加起课首屏包体、不联网、不上传。
-
 ## 工程与安全约束
 
 | 项目  | 实现                                                                                                    |
@@ -125,7 +121,7 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest 全量单测：29 个文件 / 224 项（含推广文案/QR、简繁/主题切换、构建闸门与 SW 测试）
+npm test               # Vitest 全量单测：27 个文件 / 219 项（含简繁/主题切换、构建闸门与 SW 测试）
 npm run build          # 正式构建；buildStart 规则包闸门校验通过后放行
 npm run build:preview  # 预览构建；仅此显式环境变量可放行未核验规则包，产物不得发布
 npm run gen:locale     # 源文案变更后重新生成简繁映射表
@@ -177,8 +173,8 @@ src/
   core/divination/  宫位、生克、规则包类型与推演算法
   core/service/     起课编排与记录生成
   storage/          IndexedDB 历史、导入字段校验
-  ui/               手势路径、按压判定、简繁文案、推广海报与展示逻辑
-  components/       Vue 组件（掌诀、批封、历史、说明、懒加载推广工作台）
+  ui/               手势路径、按压判定、简繁文案与展示逻辑
+  components/       Vue 组件（掌诀、批封、历史、说明）
   styles/           全局样式与设计变量
 public/             manifest、图标、robots、sitemap、_headers、web-app.json、llms.txt（SEO/GEO）
 rulepacks/          xiaoliu-v1.ts（只读历史包）、xiaoliu-v1.1.ts（默认）、jiushen-v1.ts（九神九宫）
