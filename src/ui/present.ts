@@ -1,6 +1,10 @@
 import type { EntropyReport, ProviderStatus } from "../core/entropy/types";
 import { PALACES } from "../core/divination/palaces";
-import { findRulePack } from "../core/divination/rules";
+import {
+  DIMENSION_KEYS,
+  findRulePack,
+  type DimensionKey,
+} from "../core/divination/rules";
 import type { DivinationRecord, LunarSnapshot } from "../types/domain";
 
 export const SHICHEN_NAMES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"] as const;
@@ -47,6 +51,69 @@ export function palaceViews(record: DivinationRecord): PalaceView[] {
 
 export function rulePackKnown(record: DivinationRecord): boolean {
   return findRulePack(record.ruleId) !== undefined;
+}
+
+export const DIMENSION_LABELS: Readonly<Record<DimensionKey, string>> = {
+  career: "谋事",
+  wealth: "财物",
+  relationship: "感情",
+  travel: "出行",
+  wellbeing: "身心",
+};
+
+export interface SealStage {
+  label: string;
+  name: string;
+  text: string;
+}
+
+export interface SealDimension {
+  key: DimensionKey;
+  label: string;
+  text: string;
+}
+
+export interface SealJudgement {
+  /** 主落宫 · 六神五行 · 吉凶 */
+  headline: string;
+  stages: SealStage[];
+  /** 五行生克 · 动态关系 */
+  relation: string;
+  verdict: string;
+  summary: string;
+  dimensions: SealDimension[];
+}
+
+/** 未知规则包或合批缺失时返回 undefined，由界面降级为仅展示落宫名。 */
+export function sealJudgement(record: DivinationRecord): SealJudgement | undefined {
+  const pack = findRulePack(record.ruleId);
+  if (!pack) return undefined;
+
+  const [p1, p2, p3] = record.palaces;
+  const first = pack.palaces[p1];
+  const process = pack.palaces[p2];
+  const main = pack.palaces[p3];
+  if (!first || !process || !main) return undefined;
+
+  const pair = pack.pairs.find((item) => item.from === p2 && item.to === p3);
+  if (!pair) return undefined;
+
+  return {
+    headline: `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
+    stages: [
+      { label: "初境", name: first.name, text: first.stageHints.start },
+      { label: "过程", name: process.name, text: process.stageHints.process },
+      { label: "归宿", name: main.name, text: main.stageHints.outcome },
+    ],
+    relation: `${pair.elementRelation} · ${pair.dynamicHint}`,
+    verdict: pair.verdict,
+    summary: main.summary,
+    dimensions: DIMENSION_KEYS.map((key) => ({
+      key,
+      label: DIMENSION_LABELS[key],
+      text: main.dimensions[key],
+    })),
+  };
 }
 
 export interface WallClock {

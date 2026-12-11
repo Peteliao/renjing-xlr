@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIMENSION_LABELS,
   entropyLines,
   entropySummary,
   lunarText,
   modeLabel,
   palaceViews,
   rulePackKnown,
+  sealJudgement,
   shichenName,
   wallClock,
 } from "../../src/ui/present";
@@ -101,5 +103,47 @@ describe("present 文案与降级", () => {
     expect(entropySummary({ providers: [], fallback: false })).toBe(
       "本次由基础随机数与环境采样共同完成",
     );
+  });
+});
+
+describe("批封视图", () => {
+  it("已知规则包按 p1→p3 组装三才、合批与五维", () => {
+    const record = {
+      ...baseTimeRecord,
+      palaces: [0, 1, 2] as [number, number, number],
+    };
+    const view = sealJudgement(record)!;
+
+    expect(view.headline).toBe("速喜 · 朱雀火 · 吉");
+    expect(view.stages.map((stage) => stage.label)).toEqual(["初境", "过程", "归宿"]);
+    expect(view.stages.map((stage) => stage.name)).toEqual(["大安", "留连", "速喜"]);
+    expect(view.stages[2].text).toContain("见好落袋");
+    expect(view.relation).toBe("水克火 · 过程制归宿");
+    expect(view.verdict).toBeTruthy();
+    expect(view.summary).toContain("阴云拨开");
+    expect(view.dimensions.map((dimension) => dimension.label)).toEqual([
+      "谋事",
+      "财物",
+      "感情",
+      "出行",
+      "身心",
+    ]);
+    expect(view.dimensions[0].text).toBe(
+      "推进高效、联络顺畅，适合主动沟通、呈递方案并推进核心决策，留意文书笔误。",
+    );
+  });
+
+  it("未知 ruleId 返回 undefined 以走降级展示", () => {
+    expect(sealJudgement({ ...baseTimeRecord, ruleId: "unknown-pack" })).toBeUndefined();
+  });
+
+  it("五维标签覆盖全部维度", () => {
+    expect(DIMENSION_LABELS).toEqual({
+      career: "谋事",
+      wealth: "财物",
+      relationship: "感情",
+      travel: "出行",
+      wellbeing: "身心",
+    });
   });
 });

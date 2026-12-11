@@ -560,11 +560,164 @@ body {
   color: var(--mute);
 }
 
+.seal {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--paper);
+}
+
+.seal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.seal__kicker {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+}
+
+.seal__headline {
+  margin: 0.15rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.seal__stamp {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 2px solid var(--warn);
+  border-radius: 0.4rem;
+  color: var(--warn);
+  font-size: 0.875rem;
+  font-weight: 700;
+  transform: rotate(-8deg);
+}
+
+.seal--open .seal__stamp {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.seal__teaser {
+  margin: 0.5rem 0 0;
+  color: var(--mute);
+  font-size: 0.875rem;
+}
+
+.seal__toggle {
+  margin-top: 0.5rem;
+}
+
+/* grid-template-rows 0fr→1fr 自适应折叠：展开高度随文案自然增长，窄屏不被固定高度截断 */
+.seal__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s ease;
+}
+
+.seal__body-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.seal--open .seal__body {
+  grid-template-rows: 1fr;
+}
+
+.seal--open .seal__body-inner {
+  opacity: 1;
+}
+
+.seal__label {
+  margin: 0.85rem 0 0;
+  color: var(--acc);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.seal__lineage {
+  margin: 0.25rem 0 0;
+}
+
+.seal__arrow {
+  color: var(--mute);
+}
+
+.seal__relation {
+  margin: 0.25rem 0 0;
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.seal__verdict {
+  margin: 0.25rem 0 0;
+}
+
+.seal__summary {
+  margin: 0.35rem 0 0;
+  color: var(--mute);
+  font-size: 0.9375rem;
+}
+
+.seal__dims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seal__dim {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.seal__dim-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.seal__dim-text {
+  margin: 0.2rem 0 0;
+  color: var(--mute);
+  font-size: 0.875rem;
+}
+
+.seal__foot {
+  margin-top: 0.85rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--line);
+  color: var(--mute);
+  font-size: 0.8125rem;
+}
+
+.seal__foot p {
+  margin: 0.15rem 0;
+}
+
 .history {
   margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
 }
+
+
 
 .history__item {
   display: flex;

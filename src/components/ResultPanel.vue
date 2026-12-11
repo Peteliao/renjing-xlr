@@ -9,18 +9,23 @@ import {
   modeLabel,
   palaceViews,
   rulePackKnown,
+  sealJudgement,
   wallClock,
 } from "../ui/present";
 import HandPalm from "./HandPalm.vue";
+import SealCard from "./SealCard.vue";
 
 const props = defineProps<{
   record: DivinationRecord;
   saved?: boolean;
   saveError?: string;
+  /** 跳过动画、减少动效或历史回看时批封直接展开 */
+  startOpen?: boolean;
 }>();
 
 const views = computed(() => palaceViews(props.record));
 const known = computed(() => rulePackKnown(props.record));
+const judgement = computed(() => sealJudgement(props.record));
 const clock = computed(() => wallClock(props.record));
 const lines = computed(() => (props.record.entropy ? entropyLines(props.record.entropy) : []));
 const summary = computed(() => (props.record.entropy ? entropySummary(props.record.entropy) : ""));
@@ -75,6 +80,13 @@ const timeCompare = computed(() => {
         :final="record.palaces[2]"
       />
     </div>
+
+    <SealCard
+      v-if="judgement"
+      :record="record"
+      :judgement="judgement"
+      :start-open="startOpen"
+    />
 
     <p
       v-if="!known"

@@ -22,6 +22,7 @@ const {
   message,
   steps,
   stepIndex,
+  reducedMotion,
   skipped,
   history,
   historyError,
@@ -178,6 +179,7 @@ onBeforeUnmount(() => {
           :record="record"
           :saved="saved"
           :save-error="saveError"
+          :start-open="skipped || reducedMotion"
         />
       </div>
     </template>
@@ -196,7 +198,10 @@ onBeforeUnmount(() => {
         class="result-wrap"
         tabindex="-1"
       >
-        <ResultPanel :record="selected" />
+        <ResultPanel
+          :record="selected"
+          start-open
+        />
       </div>
     </template>
 

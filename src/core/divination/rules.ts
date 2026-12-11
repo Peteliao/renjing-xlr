@@ -1,18 +1,50 @@
-import { XIAOLIU_V1_PALACES } from "../../../rulepacks/xiaoliu-v1";
+import { XIAOLIU_V1 } from "../../../rulepacks/xiaoliu-v1";
 import { PALACES, type PalaceIndex } from "./palaces";
 
+export type ElementType = "木" | "水" | "火" | "金" | "土";
+export const ELEMENT_TYPES: readonly ElementType[] = ["木", "水", "火", "金", "土"];
+
+export type Auspice = "吉" | "平" | "小吉" | "凶";
+export const AUSPICES: readonly Auspice[] = ["吉", "平", "小吉", "凶"];
+
+export const DIMENSION_KEYS = ["career", "wealth", "relationship", "travel", "wellbeing"] as const;
+export type DimensionKey = (typeof DIMENSION_KEYS)[number];
+
+export interface StageHints {
+  /** 初境（p1） */
+  readonly start: string;
+  /** 过程（p2） */
+  readonly process: string;
+  /** 归宿（p3） */
+  readonly outcome: string;
+}
+
 export interface PalaceSpec {
+  /** 必须等于所在下标 */
   readonly index: PalaceIndex;
   /** 必须等于 PALACES[index] */
   readonly name: string;
-  /** 五行 */
-  readonly element: string;
-  /** 吉凶标签 */
-  readonly auspice: string;
+  readonly element: ElementType;
+  readonly auspice: Auspice;
   /** 六神 */
   readonly deity: string;
-  /** 自撰释义 */
+  /** 自撰单宫总断 */
   readonly summary: string;
+  readonly stageHints: StageHints;
+  readonly dimensions: Readonly<Record<DimensionKey, string>>;
+}
+
+export interface PairJudgement {
+  /** 过程/日宫 */
+  readonly from: PalaceIndex;
+  /** 归宿/时宫 */
+  readonly to: PalaceIndex;
+  /** 如 "水生木" / "金克木" / "水水比和" */
+  readonly elementRelation: string;
+  /** 如 "过程助归宿" / "归宿克过程" / "同气稳守" */
+  readonly dynamicHint: string;
+  /** 日加时合批正文 */
+  readonly verdict: string;
 }
 
 export interface RulePack {
@@ -20,14 +52,36 @@ export interface RulePack {
   readonly leapMonth: "same-month";
   readonly verified: boolean;
   readonly palaces: readonly [PalaceSpec, PalaceSpec, PalaceSpec, PalaceSpec, PalaceSpec, PalaceSpec];
+  /** 必须恰好覆盖 6×6=36 组 (from, to) */
+  readonly pairs: readonly PairJudgement[];
 }
 
-export const RULE_XIAOLIU_V1: RulePack = {
-  id: "xiaoliu-v1",
-  leapMonth: "same-month",
-  verified: false,
-  palaces: XIAOLIU_V1_PALACES,
+const GENERATES: Readonly<Record<ElementType, ElementType>> = {
+  木: "火",
+  火: "土",
+  土: "金",
+  金: "水",
+  水: "木",
 };
+
+const OVERCOMES: Readonly<Record<ElementType, ElementType>> = {
+  木: "土",
+  土: "水",
+  水: "火",
+  火: "金",
+  金: "木",
+};
+
+/** 由两端五行推导唯一正确的关系短句，用于校验人工录入。 */
+export function expectedElementRelation(from: ElementType, to: ElementType): string {
+  if (from === to) return `${from}${to}比和`;
+  if (GENERATES[from] === to) return `${from}生${to}`;
+  if (GENERATES[to] === from) return `${to}生${from}`;
+  if (OVERCOMES[from] === to) return `${from}克${to}`;
+  return `${to}克${from}`;
+}
+
+export const RULE_XIAOLIU_V1: RulePack = XIAOLIU_V1;
 
 export const RULE_PACKS: readonly RulePack[] = [RULE_XIAOLIU_V1];
 
@@ -37,7 +91,75 @@ export function findRulePack(id: string): RulePack | undefined {
   return RULE_PACKS.find((pack) => pack.id === id);
 }
 
-const METADATA_KEYS = ["element", "auspice", "deity", "summary"] as const;
+const STAGE_KEYS = ["start", "process", "outcome"] as const;
+const PAIR_TEXT_KEYS = ["elementRelation", "dynamicHint", "verdict"] as const;
+
+function nonEmpty(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isElement(value: unknown): value is ElementType {
+  return ELEMENT_TYPES.includes(value as ElementType);
+}
+
+function checkPairs(pack: RulePack, issues: string[]): void {
+  const pairs: unknown = pack?.pairs;
+  if (!Array.isArray(pairs)) {
+    issues.push("pairs 必须为恰好 36 组的数组");
+    return;
+  }
+  if (pairs.length !== 36) issues.push(`pairs 必须恰好 36 组，实际为 ${pairs.length}`);
+
+  const seen = new Set<string>();
+  pairs.forEach((raw: PairJudgement | undefined, position: number) => {
+    const from: unknown = raw?.from;
+    const to: unknown = raw?.to;
+    if (
+      typeof from !== "number" ||
+      typeof to !== "number" ||
+      !Number.isInteger(from) ||
+      !Number.isInteger(to) ||
+      from < 0 ||
+      from > 5 ||
+      to < 0 ||
+      to > 5
+    ) {
+      issues.push(`pairs[${position}] 的 from/to 必须为 0–5 的整数`);
+      return;
+    }
+
+    const key = `${from}-${to}`;
+    if (seen.has(key)) issues.push(`pairs[${position}] 组合 (${key}) 重复`);
+    seen.add(key);
+
+    for (const field of PAIR_TEXT_KEYS) {
+      if (!nonEmpty(raw?.[field])) issues.push(`pairs[${position}].${field} 为空`);
+    }
+
+    const fromSpec = pack.palaces?.[from];
+    const toSpec = pack.palaces?.[to];
+    if (
+      fromSpec !== undefined &&
+      toSpec !== undefined &&
+      isElement(fromSpec.element) &&
+      isElement(toSpec.element) &&
+      nonEmpty(raw?.elementRelation)
+    ) {
+      const expected = expectedElementRelation(fromSpec.element, toSpec.element);
+      if (raw.elementRelation !== expected) {
+        issues.push(
+          `pairs[${position}] (${key}) 五行生克应为「${expected}」，实际为「${raw.elementRelation}」`,
+        );
+      }
+    }
+  });
+
+  for (let from = 0; from < 6; from++) {
+    for (let to = 0; to < 6; to++) {
+      if (!seen.has(`${from}-${to}`)) issues.push(`pairs 缺少 (${from}, ${to}) 组合`);
+    }
+  }
+}
 
 /** 返回结构问题列表；空数组表示通过。 */
 export function checkRulePack(pack: RulePack): string[] {
@@ -61,14 +183,23 @@ export function checkRulePack(pack: RulePack): string[] {
     if (spec?.name !== PALACES[position]) {
       issues.push(`palaces[${position}].name 应为 ${PALACES[position]}，实际为 ${String(spec?.name)}`);
     }
-    for (const key of METADATA_KEYS) {
-      const value: unknown = spec?.[key];
-      if (typeof value !== "string" || value.trim().length === 0) {
-        issues.push(`palaces[${position}].${key} 为空`);
-      }
+    if (!isElement(spec?.element)) {
+      issues.push(`palaces[${position}].element 不是有效五行：${String(spec?.element)}`);
+    }
+    if (!AUSPICES.includes(spec?.auspice)) {
+      issues.push(`palaces[${position}].auspice 不是有效吉凶：${String(spec?.auspice)}`);
+    }
+    if (!nonEmpty(spec?.deity)) issues.push(`palaces[${position}].deity 为空`);
+    if (!nonEmpty(spec?.summary)) issues.push(`palaces[${position}].summary 为空`);
+    for (const key of STAGE_KEYS) {
+      if (!nonEmpty(spec?.stageHints?.[key])) issues.push(`palaces[${position}].stageHints.${key} 为空`);
+    }
+    for (const key of DIMENSION_KEYS) {
+      if (!nonEmpty(spec?.dimensions?.[key])) issues.push(`palaces[${position}].dimensions.${key} 为空`);
     }
   });
 
+  checkPairs(pack, issues);
   return issues;
 }
 

@@ -99,11 +99,10 @@ for (const file of readdirSync(rulepackDir).filter((name) => name.endsWith(".ts"
   const abs = join(rulepackDir, file);
   const mod = await loadTs(abs);
   for (const [name, value] of Object.entries(mod)) {
-    if (!Array.isArray(value)) continue;
-    report(
-      `${file} 导出的 ${name}`,
-      checkRulePack({ id: `${file}#${name}`, leapMonth: "same-month", verified: false, palaces: value }),
-    );
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.palaces)) {
+      continue;
+    }
+    report(`${file} 导出的 ${name}`, checkRulePack(value));
   }
 }
 
