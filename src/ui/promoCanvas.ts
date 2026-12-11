@@ -20,6 +20,7 @@ interface Palette {
   seal: string;
   soft: string;
   mute: string;
+  line: string;
   qrInk: string;
   qrPaper: string;
 }
@@ -33,6 +34,7 @@ const PALETTES: Readonly<Record<PromoThemeMode, Palette>> = {
     seal: "#A63D2F",
     soft: "#E7EFE8",
     mute: "#5B675F",
+    line: "#DED7C8",
     qrInk: "#1C2220",
     qrPaper: "#FFFFFF",
   },
@@ -44,6 +46,7 @@ const PALETTES: Readonly<Record<PromoThemeMode, Palette>> = {
     seal: "#D2B58D",
     soft: "#24302D",
     mute: "#A9B8B2",
+    line: "#2C3532",
     qrInk: "#1C2220",
     qrPaper: "#FFFFFF",
   },
@@ -104,125 +107,259 @@ function drawLines(
   return lines.length * lineHeight;
 }
 
-function drawHand(ctx: CanvasRenderingContext2D, palette: Palette): void {
-  const nodes = [
-    { x: 350, y: 330 },
-    { x: 350, y: 130 },
-    { x: 450, y: 70 },
-    { x: 550, y: 130 },
-    { x: 550, y: 330 },
-    { x: 450, y: 300 },
-  ];
-  ctx.strokeStyle = palette.accent;
-  ctx.fillStyle = palette.card;
-  ctx.lineWidth = 6;
-  roundRect(ctx, 300, 60, 300, 340, 90);
+function pill(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  palette: Palette,
+  font: string,
+): void {
+  ctx.font = font;
+  const width = ctx.measureText(text).width + 34;
+  ctx.fillStyle = palette.soft;
+  roundRect(ctx, x, y, width, 40, 20);
   ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  nodes.forEach((node, index) => {
-    if (index === 0) ctx.moveTo(node.x, node.y);
-    else ctx.lineTo(node.x, node.y);
-  });
-  ctx.stroke();
   ctx.fillStyle = palette.accent;
-  nodes.forEach((node, index) => {
-    ctx.beginPath();
-    ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = palette.card;
-    ctx.font = "600 22px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(index + 1), node.x, node.y + 1);
-    ctx.fillStyle = palette.accent;
-  });
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + 17, y + 21);
 }
 
-function drawSeal(ctx: CanvasRenderingContext2D, palette: Palette, lang: PromoLang): void {
-  const labels = lang === "zh-CN" ? ["初境", "过程", "归宿"] : ["初境", "過程", "歸宿"];
-  ctx.fillStyle = palette.card;
-  ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = 5;
-  roundRect(ctx, 235, 85, 430, 260, 24);
-  ctx.fill();
-  ctx.stroke();
+function drawHeader(ctx: CanvasRenderingContext2D, palette: Palette): void {
   ctx.fillStyle = palette.accent;
-  ctx.font = "600 30px sans-serif";
+  roundRect(ctx, 60, 54, 64, 64, 18);
+  ctx.fill();
+  ctx.fillStyle = palette.card;
+  ctx.font = "700 34px serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ctx.fillText("壬", 92, 88);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = palette.ink;
+  ctx.font = "700 30px serif";
+  ctx.fillText("壬境 RenJing", 146, 88);
+  ctx.fillStyle = palette.mute;
+  ctx.font = "18px sans-serif";
+  ctx.fillText("小六壬 · 六神 / 九神九宫", 146, 115);
+
+  ctx.strokeStyle = palette.line;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(60, 148);
+  ctx.lineTo(840, 148);
+  ctx.stroke();
+}
+
+function drawHero(ctx: CanvasRenderingContext2D, palette: Palette, set: PromoSetId, lang: PromoLang): void {
+  const copy = PROMO_COPY[lang][set];
+  const setLabel =
+    set === "systems"
+      ? lang === "zh-CN"
+        ? "双体系掌诀"
+        : "雙體系掌訣"
+      : set === "seal"
+        ? lang === "zh-CN"
+          ? "展笺见批"
+          : "展箋見批"
+        : lang === "zh-CN"
+          ? "隐私与离线"
+          : "隱私與離線";
+
+  pill(ctx, setLabel, 60, 176, palette, "600 18px sans-serif");
+  ctx.fillStyle = palette.ink;
+  ctx.font = "700 66px serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(copy.title, 60, 286);
+  ctx.fillStyle = palette.mute;
+  ctx.font = "25px sans-serif";
+  drawLines(ctx, copy.subtitle, 60, 330, 780, 38, 2);
+}
+
+function drawPanel(ctx: CanvasRenderingContext2D, palette: Palette): void {
+  ctx.fillStyle = palette.card;
+  roundRect(ctx, 60, 380, 780, 320, 30);
+  ctx.fill();
+  ctx.strokeStyle = palette.line;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function drawNode(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  x: number,
+  y: number,
+  index: number,
+): void {
+  ctx.fillStyle = palette.accent;
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = palette.card;
+  ctx.font = "700 18px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(index), x, y + 1);
+}
+
+function drawHand(ctx: CanvasRenderingContext2D, palette: Palette): void {
+  ctx.save();
+  ctx.translate(60, 380);
+
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "round";
+  roundRect(ctx, 300, 110, 210, 170, 42);
+  ctx.stroke();
+  roundRect(ctx, 315, 28, 48, 118, 24);
+  ctx.stroke();
+  roundRect(ctx, 381, 2, 48, 148, 24);
+  ctx.stroke();
+  roundRect(ctx, 447, 28, 48, 118, 24);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(304, 214);
+  ctx.lineTo(238, 146);
+  ctx.lineTo(218, 158);
+  ctx.stroke();
+
+  const nodes = [
+    [339, 75],
+    [339, 210],
+    [405, 55],
+    [405, 230],
+    [471, 75],
+    [471, 210],
+  ] as const;
+  nodes.forEach(([x, y], index) => drawNode(ctx, palette, x, y, index + 1));
+
+  ctx.fillStyle = palette.soft;
+  roundRect(ctx, 556, 72, 178, 142, 24);
+  ctx.fill();
+  ctx.fillStyle = palette.accent;
+  ctx.font = "700 58px serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("6 × 9", 645, 132);
+  ctx.fillStyle = palette.mute;
+  ctx.font = "18px sans-serif";
+  ctx.fillText("SIX / NINE", 645, 174);
+  ctx.restore();
+}
+
+function drawSealIllustration(ctx: CanvasRenderingContext2D, palette: Palette, lang: PromoLang): void {
+  const labels = lang === "zh-CN" ? ["初境", "过程", "归宿"] : ["初境", "過程", "歸宿"];
+  ctx.save();
+  ctx.translate(60, 380);
+
+  ctx.fillStyle = palette.soft;
+  roundRect(ctx, 110, 54, 560, 220, 26);
+  ctx.fill();
+  ctx.strokeStyle = palette.line;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
   labels.forEach((label, index) => {
-    const x = 310 + index * 140;
-    ctx.fillStyle = palette.soft;
-    roundRect(ctx, x - 58, 125, 116, 60, 16);
+    const x = 222 + index * 178;
+    ctx.fillStyle = palette.card;
+    roundRect(ctx, x - 57, 94, 114, 64, 16);
     ctx.fill();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.fillStyle = palette.accent;
-    ctx.fillText(label, x, 156);
+    ctx.font = "700 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x, 127);
     if (index < labels.length - 1) {
       ctx.strokeStyle = palette.mute;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x + 70, 156);
-      ctx.lineTo(x + 122, 156);
+      ctx.moveTo(x + 66, 127);
+      ctx.lineTo(x + 112, 127);
       ctx.stroke();
     }
   });
+
   ctx.fillStyle = palette.seal;
-  roundRect(ctx, 365, 220, 170, 90, 12);
+  roundRect(ctx, 333, 182, 114, 72, 12);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "700 46px serif";
-  ctx.fillText("壬境", 450, 266);
+  ctx.font = "700 34px serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("壬境", 390, 220);
+
+  ctx.fillStyle = palette.accent;
+  ctx.font = "600 18px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("三才 · 脉络", 174, 240);
+  ctx.restore();
 }
 
-function drawPrivacy(ctx: CanvasRenderingContext2D, palette: Palette, lang: PromoLang): void {
-  const cx = 450;
-  const cy = 210;
+function drawPrivacyIllustration(ctx: CanvasRenderingContext2D, palette: Palette, lang: PromoLang): void {
+  ctx.save();
+  ctx.translate(60, 380);
+  const cx = 390;
+  const cy = 150;
   ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = 6;
-  for (const radius of [60, 100, 140]) {
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 0.6;
+  for (const radius of [62, 104, 146]) {
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.fillStyle = palette.accent;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.fillStyle = palette.seal;
   ctx.beginPath();
-  ctx.moveTo(cx, cy + 12);
-  ctx.lineTo(cx - 42, cy + 32);
-  ctx.lineTo(cx - 42, cy + 74);
-  ctx.quadraticCurveTo(cx, cy + 132, cx + 42, cy + 74);
-  ctx.lineTo(cx + 42, cy + 32);
+  ctx.moveTo(cx, cy - 34);
+  ctx.lineTo(cx + 44, cy - 12);
+  ctx.lineTo(cx + 44, cy + 26);
+  ctx.quadraticCurveTo(cx, cy + 78, cx - 44, cy + 26);
+  ctx.lineTo(cx - 44, cy - 12);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "700 30px sans-serif";
+  ctx.font = "700 24px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(lang === "zh-CN" ? "本地" : "本機", cx, cy + 68);
+  ctx.fillText(lang === "zh-CN" ? "本地" : "本機", cx, cy + 14);
+
+  ctx.fillStyle = palette.soft;
+  roundRect(ctx, 580, 76, 150, 112, 22);
+  ctx.fill();
+  ctx.fillStyle = palette.accent;
+  ctx.font = "700 22px sans-serif";
+  ctx.fillText("CSPRNG", 655, 112);
+  ctx.fillStyle = palette.mute;
+  ctx.font = "18px sans-serif";
+  ctx.fillText(lang === "zh-CN" ? "离线可用" : "離線可用", 655, 150);
+  ctx.restore();
 }
 
-function drawQr(ctx: CanvasRenderingContext2D, palette: Palette, url: string): void {
+function drawQr(ctx: CanvasRenderingContext2D, palette: Palette, url: string, x: number, y: number, box: number): void {
   const qr = encode(url, { ecc: "M", boostEcc: true, border: 0 });
-  const modules = qr.data;
-  const moduleSize = Math.max(2, Math.floor(180 / (qr.size + 8)));
+  const moduleSize = Math.max(2, Math.floor(box / (qr.size + 8)));
   const quiet = moduleSize * 4;
   const size = moduleSize * (qr.size + 8);
-  const x = 70 + (180 - size) / 2;
-  const y = 1210 + (180 - size) / 2;
+  const left = x + (box - size) / 2;
+  const top = y + (box - size) / 2;
 
-  // 玄青深色海报也必须给二维码浅色静区，四周至少 4 个模块，避免反色码扫不出。
+  // 深色海报也必须给二维码浅色静区，四周至少 4 个模块。
   ctx.fillStyle = palette.qrPaper;
-  roundRect(ctx, x, y, size, size, 8);
+  roundRect(ctx, left, top, size, size, 8);
   ctx.fill();
   ctx.fillStyle = palette.qrInk;
-  modules.forEach((row, rowIndex) => {
+  qr.data.forEach((row, rowIndex) => {
     row.forEach((dark, colIndex) => {
       if (dark) {
-        ctx.fillRect(x + quiet + colIndex * moduleSize, y + quiet + rowIndex * moduleSize, moduleSize, moduleSize);
+        ctx.fillRect(left + quiet + colIndex * moduleSize, top + quiet + rowIndex * moduleSize, moduleSize, moduleSize);
       }
     });
   });
@@ -236,76 +373,85 @@ export function drawPromoPoster(ctx: CanvasRenderingContext2D, options: PromoPos
   ctx.save();
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
-  ctx.fillStyle = palette.accent;
-  ctx.fillRect(0, 0, POSTER_WIDTH, 12);
 
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = palette.accent;
-  ctx.font = "600 26px sans-serif";
-  ctx.fillText("壬境 RenJing · 传统文化起课工具", 70, 86);
-  ctx.fillStyle = palette.ink;
-  ctx.font = "700 62px serif";
-  ctx.fillText(copy.title, 70, 168);
-  ctx.fillStyle = palette.mute;
-  ctx.font = "28px sans-serif";
-  ctx.fillText(copy.subtitle, 70, 216);
-
-  ctx.fillStyle = palette.soft;
-  roundRect(ctx, 70, 260, 760, 330, 28);
-  ctx.fill();
-
-  // 插图坐标以海报顶部为基准，统一下移到插图卡片内；save/restore 隔离 textAlign 等绘图状态。
+  // 右上角的淡色圆弧作为纸面装饰，只做低对比背景。
   ctx.save();
-  ctx.translate(0, 200);
-  if (options.set === "systems") drawHand(ctx, palette);
-  else if (options.set === "seal") drawSeal(ctx, palette, options.lang);
-  else drawPrivacy(ctx, palette, options.lang);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = palette.soft;
+  ctx.beginPath();
+  ctx.arc(830, 40, 210, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
+  ctx.fillStyle = palette.accent;
+  ctx.fillRect(0, 0, POSTER_WIDTH, 10);
+
+  drawHeader(ctx, palette);
+  drawHero(ctx, palette, options.set, options.lang);
+  drawPanel(ctx, palette);
+  if (options.set === "systems") drawHand(ctx, palette);
+  else if (options.set === "seal") drawSealIllustration(ctx, palette, options.lang);
+  else drawPrivacyIllustration(ctx, palette, options.lang);
+
   copy.cards.forEach((card, index) => {
-    const y = 620 + index * 190;
+    const y = 740 + index * 154;
     ctx.fillStyle = palette.card;
-    roundRect(ctx, 70, y, 760, 164, 22);
+    roundRect(ctx, 60, y, 780, 138, 22);
     ctx.fill();
-    ctx.strokeStyle = palette.soft;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.line;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = palette.seal;
-    ctx.font = "700 26px sans-serif";
-    ctx.fillText(`${index + 1}`, 100, y + 54);
+
+    ctx.fillStyle = palette.soft;
+    roundRect(ctx, 84, y + 28, 54, 54, 16);
+    ctx.fill();
     ctx.fillStyle = palette.accent;
-    ctx.font = "700 30px sans-serif";
-    ctx.fillText(card.title, 142, y + 54);
-    ctx.fillStyle = palette.ink;
-    ctx.font = "25px sans-serif";
-    drawLines(ctx, card.body, 142, y + 100, 640, 36, 2);
+    ctx.font = "700 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(index + 1), 111, y + 56);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = palette.accent;
+    ctx.font = "700 27px sans-serif";
+    ctx.fillText(card.title, 158, y + 52);
+    ctx.fillStyle = palette.mute;
+    ctx.font = "21px sans-serif";
+    drawLines(ctx, card.body, 158, y + 88, 640, 30, 2);
   });
 
   ctx.fillStyle = palette.card;
-  roundRect(ctx, 70, 1190, 760, 230, 24);
+  roundRect(ctx, 60, 1224, 780, 206, 24);
   ctx.fill();
-  drawQr(ctx, palette, options.url);
+  ctx.strokeStyle = palette.line;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  ctx.fillStyle = palette.accent;
-  ctx.font = "700 30px sans-serif";
-  ctx.fillText("壬境 RenJing", 280, 1250);
+  drawQr(ctx, palette, options.url, 82, 1246, 160);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
   ctx.fillStyle = palette.ink;
-  ctx.font = "24px sans-serif";
-  drawLines(ctx, options.url, 280, 1292, 510, 32, 2);
+  ctx.font = "700 28px serif";
+  ctx.fillText("壬境 RenJing", 278, 1274);
+  ctx.fillStyle = palette.mute;
+  ctx.font = "17px sans-serif";
+  drawLines(ctx, options.url, 278, 1304, 514, 24, 2);
+
   ctx.fillStyle = palette.seal;
-  ctx.font = "600 25px sans-serif";
-  ctx.fillText(copy.footer, 280, 1370);
+  ctx.font = "600 23px sans-serif";
+  drawLines(ctx, copy.footer, 278, 1374, 514, 30, 2);
 
   ctx.fillStyle = palette.mute;
-  ctx.font = "20px sans-serif";
+  ctx.font = "18px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
     options.lang === "zh-CN"
       ? "纯前端 · 无上传 · 传统文化娱乐参考，不构成任何决策依据"
       : "純前端 · 無上傳 · 傳統文化娛樂參考，不構成任何決策依據",
     POSTER_WIDTH / 2,
-    1458,
+    1466,
   );
   ctx.restore();
 }
