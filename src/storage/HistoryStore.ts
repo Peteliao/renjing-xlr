@@ -1,7 +1,9 @@
 import type { DivinationRecord } from "../types/domain";
 import {
+  inspectRecord,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_RECORDS,
+  timezoneUnverifiedText,
   validateRecord,
 } from "./recordSchema";
 
@@ -17,15 +19,34 @@ export interface HistoryBackend {
 export interface ExportEnvelope {
   app: "renjing-xlr";
   formatVersion: 1;
+  /** 新增字段；旧备份没有也可正常导入。 */
+  appVersion?: string;
   exportedAt: string;
   records: DivinationRecord[];
+}
+
+export interface ImportRejection {
+  index: number;
+  id?: string;
+  reason: string;
+  timezoneUnverified?: boolean;
 }
 
 export interface ImportSummary {
   imported: number;
   duplicates: number;
-  rejected: { index: number; id?: string; reason: string }[];
+  rejected: ImportRejection[];
+  /** 原时区在当前设备无法核验时间依据、但其余校验通过的条数。 */
+  timezoneUnverified: number;
 }
+
+export interface ImportPlan {
+  summary: ImportSummary;
+  /** 试算得到的待写入记录；confirmImport 只写入这批已校验对象。 */
+  accepted: DivinationRecord[];
+}
+
+export const APP_VERSION = "0.1.0";
 
 export class ImportError extends Error {
   override readonly name = "ImportError";
@@ -152,14 +173,18 @@ export class HistoryStore {
     const envelope: ExportEnvelope = {
       app: "renjing-xlr",
       formatVersion: 1,
+      appVersion: APP_VERSION,
       exportedAt: new Date().toISOString(),
       records: await this.list(),
     };
     return JSON.stringify(envelope);
   }
 
-  /** 整包拒绝仅限信封、解析、体积与条数问题；单条记录不合格时记入 rejected，其余照常导入。 */
-  async importJSON(text: string): Promise<ImportSummary> {
+  /**
+   * 纯试算：只做解析、校验、去重与统计，绝不写入。
+   * 整包拒绝仅限信封、解析、体积与条数问题；单条记录不合格时记入 rejected。
+   */
+  async previewImport(text: string): Promise<ImportPlan> {
     if (typeof text !== "string") throw new ImportError("导入内容必须是字符串");
     if (text.length > MAX_IMPORT_BYTES) {
       throw new ImportError(`导入文件超过 ${MAX_IMPORT_BYTES} 字节上限`);
@@ -185,26 +210,32 @@ export class HistoryStore {
       throw new ImportError(`记录数超过 ${MAX_IMPORT_RECORDS} 上限`);
     }
 
-    const summary: ImportSummary = { imported: 0, duplicates: 0, rejected: [] };
+    const summary: ImportSummary = {
+      imported: 0,
+      duplicates: 0,
+      rejected: [],
+      timezoneUnverified: 0,
+    };
     const accepted: DivinationRecord[] = [];
     const seen = new Set<string>();
     // 去重基于写入前的当前列表，不边写边查；同 id 冲突保留本地记录。
     const existingIds = new Set((await this.backend.getAll()).map((record) => record.id));
 
     for (const [index, raw] of envelope.records.entries()) {
-      let record: DivinationRecord;
-      try {
-        record = validateRecord(raw);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
+      const report = inspectRecord(raw);
+      if (!report.record) {
         const rawId = (raw as { id?: unknown } | null)?.id;
         summary.rejected.push({
           index,
           ...(typeof rawId === "string" && rawId.length <= 128 ? { id: rawId } : {}),
-          reason,
+          reason: report.reason ?? "记录校验失败",
+          ...(report.timezoneUnverified
+            ? { timezoneUnverified: true, reason: `${report.reason ?? "记录校验失败"}；${timezoneUnverifiedText(String((raw as { timezone?: unknown } | null)?.timezone ?? ""))}` }
+            : {}),
         });
         continue;
       }
+      const record = report.record;
 
       if (seen.has(record.id)) {
         summary.duplicates += 1;
@@ -218,12 +249,22 @@ export class HistoryStore {
       }
       existingIds.add(record.id);
       accepted.push(record);
+      if (report.timezoneUnverified) summary.timezoneUnverified += 1;
     }
 
-    // 全部解析、校验、去重完成后一次写入：单 readwrite 事务，任一条持久化异常整批回滚。
-    await this.backend.putMany(accepted);
     summary.imported = accepted.length;
-    return summary;
+    return { summary, accepted };
+  }
+
+  /** 确认后执行：只写入试算阶段已校验、已去重的记录，单 readwrite 事务原子提交。 */
+  async confirmImport(plan: ImportPlan): Promise<ImportSummary> {
+    await this.backend.putMany(plan.accepted);
+    return plan.summary;
+  }
+
+  /** 兼容既有调用：试算后立即确认，行为与原 importJSON 一致。 */
+  async importJSON(text: string): Promise<ImportSummary> {
+    return this.confirmImport(await this.previewImport(text));
   }
 
   private async requestPersistence(): Promise<void> {

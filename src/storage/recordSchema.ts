@@ -56,6 +56,22 @@ function asAnchor(value: unknown): string {
   return value;
 }
 
+/** 宿主 Intl 是否识别该 IANA 时区；异常时区标识返回 false。 */
+export function isTimeZoneRecognized(timezone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date(0));
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+/** 记录的原时区在当前设备无法核验时间依据时的固定提示。 */
+export function timezoneUnverifiedText(timezone: string): string {
+  return `原时区 ${timezone} 在当前设备无法核验时间依据`;
+}
+
 /**
  * 纯函数：把 UTC anchor 还原为记录所在时区的壁钟日期与小时（hourCycle: h23），
  * 再按 record.dayBoundary 重算农历与时辰，用于导入记录的交叉核验。
@@ -119,139 +135,167 @@ function parseEntropy(value: unknown): EntropyReport {
   return { providers, fallback: src.fallback };
 }
 
-/**
- * 写入与导入共用的校验：只按白名单字段重建对象，不合并原始 JSON，
- * 再用 anchor/timezone/dayBoundary 复算 lunar、用 inputs 复算 chant()、用 lunar 复算 timePalaces。
- */
-export function validateRecord(raw: unknown): DivinationRecord {
-  const src = asObject(raw, "record");
-  if (src.schemaVersion !== SCHEMA_VERSION) {
-    fail(`schemaVersion 必须为 ${SCHEMA_VERSION}，实际为 ${String(src.schemaVersion)}`);
-  }
+export interface RecordValidationReport {
+  record?: DivinationRecord;
+  reason?: string;
+  /** 原时区无法识别：时间锚点与 lunar 的交叉核验已跳过，不能视为完全核验。 */
+  timezoneUnverified: boolean;
+}
 
-  const id = asString(src.id, "id", 128);
-  const anchor = asAnchor(src.anchor);
-  const timezone = asString(src.timezone, "timezone", 64);
-  const ruleId = asString(src.ruleId, "ruleId", 64);
+function validateRecordDetailed(raw: unknown): RecordValidationReport {
+  let timezoneUnverified = false;
+  try {
+    const src = asObject(raw, "record");
+    if (src.schemaVersion !== SCHEMA_VERSION) {
+      fail(`schemaVersion 必须为 ${SCHEMA_VERSION}，实际为 ${String(src.schemaVersion)}`);
+    }
 
-  const dayBoundary = src.dayBoundary;
-  if (dayBoundary !== "00:00" && dayBoundary !== "23:00") {
-    fail('dayBoundary 必须为 "00:00" 或 "23:00"');
-  }
+    const id = asString(src.id, "id", 128);
+    const anchor = asAnchor(src.anchor);
+    const timezone = asString(src.timezone, "timezone", 64);
+    const ruleId = asString(src.ruleId, "ruleId", 64);
 
-  const lunarSrc = asObject(src.lunar, "lunar");
-  const isLeap = lunarSrc.isLeap;
-  if (typeof isLeap !== "boolean") fail("lunar.isLeap 必须是布尔值");
-  const lunar: LunarSnapshot = {
-    year: asInt(lunarSrc.year, "lunar.year", 1900, 2200),
-    month: asInt(lunarSrc.month, "lunar.month", 1, 12),
-    isLeap,
-    day: asInt(lunarSrc.day, "lunar.day", 1, 30),
-    shichen: asInt(lunarSrc.shichen, "lunar.shichen", 1, 12),
-  };
+    const dayBoundary = src.dayBoundary;
+    if (dayBoundary !== "00:00" && dayBoundary !== "23:00") {
+      fail('dayBoundary 必须为 "00:00" 或 "23:00"');
+    }
 
-  // 时间锚点交叉核验：记录时区下还原的壁钟日期/小时 + 换日口径必须与 lunar 一致。
-  // 未知时区（Intl RangeError）跳过本项重算，timePalaces 仍按 record.lunar 复核。
-  const byAnchor = lunarFromAnchor(anchor, timezone, dayBoundary);
-  if (byAnchor) {
-    for (const field of ["year", "month", "isLeap", "day", "shichen"] as const) {
-      if (lunar[field] !== byAnchor[field]) {
-        fail(`lunar.${field} 与 anchor/timezone/dayBoundary 复算不一致`);
+    const lunarSrc = asObject(src.lunar, "lunar");
+    const isLeap = lunarSrc.isLeap;
+    if (typeof isLeap !== "boolean") fail("lunar.isLeap 必须是布尔值");
+    const lunar: LunarSnapshot = {
+      year: asInt(lunarSrc.year, "lunar.year", 1900, 2200),
+      month: asInt(lunarSrc.month, "lunar.month", 1, 12),
+      isLeap,
+      day: asInt(lunarSrc.day, "lunar.day", 1, 30),
+      shichen: asInt(lunarSrc.shichen, "lunar.shichen", 1, 12),
+    };
+
+    // 时间锚点交叉核验：记录时区下还原的壁钟日期/小时 + 换日口径必须与 lunar 一致。
+    // 未知时区（Intl RangeError）跳过本项重算，timePalaces 仍按 record.lunar 复核。
+    const byAnchor = lunarFromAnchor(anchor, timezone, dayBoundary);
+    if (byAnchor) {
+      for (const field of ["year", "month", "isLeap", "day", "shichen"] as const) {
+        if (lunar[field] !== byAnchor[field]) {
+          fail(`lunar.${field} 与 anchor/timezone/dayBoundary 复算不一致`);
+        }
       }
+    } else if (!isTimeZoneRecognized(timezone)) {
+      timezoneUnverified = true;
     }
-  }
 
-  const mode = src.mode;
-  if (mode !== "time" && mode !== "numbers") fail('mode 必须为 "time" 或 "numbers"');
+    const mode = src.mode;
+    if (mode !== "time" && mode !== "numbers") fail('mode 必须为 "time" 或 "numbers"');
 
-  const numberSource = src.numberSource;
-  if (mode === "time") {
-    if (numberSource !== undefined) fail("mode 为 time 时不得带 numberSource");
-  } else if (numberSource !== "entropy" && numberSource !== "manual") {
-    fail('mode 为 numbers 时 numberSource 必须为 "entropy" 或 "manual"');
-  }
-
-  const rawInputs = asTriple(src.inputs, "inputs");
-  let inputs: [number, number, number];
-  if (mode === "time") {
-    const expected = [lunar.month, lunar.day, lunar.shichen];
-    for (let i = 0; i < 3; i++) {
-      if (rawInputs[i] !== expected[i]) fail(`mode 为 time 时 inputs[${i}] 必须等于 lunar 的月/日/时辰`);
+    const numberSource = src.numberSource;
+    if (mode === "time") {
+      if (numberSource !== undefined) fail("mode 为 time 时不得带 numberSource");
+    } else if (numberSource !== "entropy" && numberSource !== "manual") {
+      fail('mode 为 numbers 时 numberSource 必须为 "entropy" 或 "manual"');
     }
-    inputs = [lunar.month, lunar.day, lunar.shichen];
-  } else {
-    const max = numberSource === "entropy" ? 36 : 999;
-    inputs = [
-      asInt(rawInputs[0], "inputs[0]", 1, max),
-      asInt(rawInputs[1], "inputs[1]", 1, max),
-      asInt(rawInputs[2], "inputs[2]", 1, max),
+
+    const rawInputs = asTriple(src.inputs, "inputs");
+    let inputs: [number, number, number];
+    if (mode === "time") {
+      const expected = [lunar.month, lunar.day, lunar.shichen];
+      for (let i = 0; i < 3; i++) {
+        if (rawInputs[i] !== expected[i]) {
+          fail(`mode 为 time 时 inputs[${i}] 必须等于 lunar 的月/日/时辰`);
+        }
+      }
+      inputs = [lunar.month, lunar.day, lunar.shichen];
+    } else {
+      const max = numberSource === "entropy" ? 36 : 999;
+      inputs = [
+        asInt(rawInputs[0], "inputs[0]", 1, max),
+        asInt(rawInputs[1], "inputs[1]", 1, max),
+        asInt(rawInputs[2], "inputs[2]", 1, max),
+      ];
+    }
+
+    const rawPalaces = asTriple(src.palaces, "palaces");
+    const palaces: [number, number, number] = [
+      asInt(rawPalaces[0], "palaces[0]", 0, 5),
+      asInt(rawPalaces[1], "palaces[1]", 0, 5),
+      asInt(rawPalaces[2], "palaces[2]", 0, 5),
     ];
-  }
-
-  const rawPalaces = asTriple(src.palaces, "palaces");
-  const palaces: [number, number, number] = [
-    asInt(rawPalaces[0], "palaces[0]", 0, 5),
-    asInt(rawPalaces[1], "palaces[1]", 0, 5),
-    asInt(rawPalaces[2], "palaces[2]", 0, 5),
-  ];
-  const recomputed = chant(inputs[0], inputs[1], inputs[2]);
-  if (palaces[0] !== recomputed[0] || palaces[1] !== recomputed[1] || palaces[2] !== recomputed[2]) {
-    fail("palaces 与 inputs 复算结果不一致");
-  }
-
-  let timePalaces: [number, number, number] | undefined;
-  if (src.timePalaces !== undefined) {
-    const raw = asTriple(src.timePalaces, "timePalaces");
-    const candidate: [number, number, number] = [
-      asInt(raw[0], "timePalaces[0]", 0, 5),
-      asInt(raw[1], "timePalaces[1]", 0, 5),
-      asInt(raw[2], "timePalaces[2]", 0, 5),
-    ];
-    let byTime: [number, number, number];
-    try {
-      byTime = chantByTime(lunar.month, lunar.day, lunar.shichen);
-    } catch {
-      fail("timePalaces 无法对照：lunar 非法");
+    const recomputed = chant(inputs[0], inputs[1], inputs[2]);
+    if (palaces[0] !== recomputed[0] || palaces[1] !== recomputed[1] || palaces[2] !== recomputed[2]) {
+      fail("palaces 与 inputs 复算结果不一致");
     }
-    if (candidate[0] !== byTime[0] || candidate[1] !== byTime[1] || candidate[2] !== byTime[2]) {
-      fail("timePalaces 与 chantByTime 复算结果不一致");
+
+    let timePalaces: [number, number, number] | undefined;
+    if (src.timePalaces !== undefined) {
+      const raw = asTriple(src.timePalaces, "timePalaces");
+      const candidate: [number, number, number] = [
+        asInt(raw[0], "timePalaces[0]", 0, 5),
+        asInt(raw[1], "timePalaces[1]", 0, 5),
+        asInt(raw[2], "timePalaces[2]", 0, 5),
+      ];
+      let byTime: [number, number, number];
+      try {
+        byTime = chantByTime(lunar.month, lunar.day, lunar.shichen);
+      } catch {
+        fail("timePalaces 无法对照：lunar 非法");
+      }
+      if (candidate[0] !== byTime[0] || candidate[1] !== byTime[1] || candidate[2] !== byTime[2]) {
+        fail("timePalaces 与 chantByTime 复算结果不一致");
+      }
+      timePalaces = candidate;
     }
-    timePalaces = candidate;
-  }
 
-  let entropy: EntropyReport | undefined;
-  if (numberSource === "entropy") {
-    if (src.entropy === undefined) fail("numberSource 为 entropy 时必须带 entropy");
-    entropy = parseEntropy(src.entropy);
-  } else if (src.entropy !== undefined) {
-    fail("非 entropy 来源不得带 entropy");
-  }
-
-  let question: string | undefined;
-  if (src.question !== undefined) {
-    if (typeof src.question !== "string") fail("question 必须是字符串");
-    if (src.question.length > QUESTION_MAX_LENGTH) {
-      fail(`question 超过 ${QUESTION_MAX_LENGTH} 字`);
+    let entropy: EntropyReport | undefined;
+    if (numberSource === "entropy") {
+      if (src.entropy === undefined) fail("numberSource 为 entropy 时必须带 entropy");
+      entropy = parseEntropy(src.entropy);
+    } else if (src.entropy !== undefined) {
+      fail("非 entropy 来源不得带 entropy");
     }
-    question = src.question;
+
+    let question: string | undefined;
+    if (src.question !== undefined) {
+      if (typeof src.question !== "string") fail("question 必须是字符串");
+      if (src.question.length > QUESTION_MAX_LENGTH) {
+        fail(`question 超过 ${QUESTION_MAX_LENGTH} 字`);
+      }
+      question = src.question;
+    }
+
+    const base: RecordBase = {
+      schemaVersion: SCHEMA_VERSION,
+      id,
+      anchor,
+      timezone,
+      ruleId,
+      dayBoundary: dayBoundary as DayBoundary,
+      lunar,
+      inputs,
+      palaces,
+    };
+    if (timePalaces) base.timePalaces = timePalaces;
+    if (entropy) base.entropy = entropy;
+    if (question !== undefined) base.question = question;
+
+    const record = mode === "time"
+      ? { ...base, mode: "time" as const }
+      : { ...base, mode: "numbers" as const, numberSource: numberSource as "entropy" | "manual" };
+    return { record, timezoneUnverified };
+  } catch (error) {
+    return {
+      reason: error instanceof Error ? error.message : String(error),
+      timezoneUnverified,
+    };
   }
+}
 
-  const base: RecordBase = {
-    schemaVersion: SCHEMA_VERSION,
-    id,
-    anchor,
-    timezone,
-    ruleId,
-    dayBoundary: dayBoundary as DayBoundary,
-    lunar,
-    inputs,
-    palaces,
-  };
-  if (timePalaces) base.timePalaces = timePalaces;
-  if (entropy) base.entropy = entropy;
-  if (question !== undefined) base.question = question;
+/** 写入与导入共用的校验：只按白名单字段重建对象，不合并原始 JSON。 */
+export function validateRecord(raw: unknown): DivinationRecord {
+  const report = validateRecordDetailed(raw);
+  if (!report.record) fail(report.reason ?? "记录校验失败");
+  return report.record;
+}
 
-  return mode === "time"
-    ? { ...base, mode: "time" }
-    : { ...base, mode: "numbers", numberSource: numberSource as "entropy" | "manual" };
+/** 导入试算专用：保留「本设备无法核验时区」信息，不抛出异常。 */
+export function inspectRecord(raw: unknown): RecordValidationReport {
+  return validateRecordDetailed(raw);
 }

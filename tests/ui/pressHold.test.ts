@@ -9,7 +9,7 @@ describe("PressHold", () => {
     const onCommit = vi.fn();
     const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
 
-    hold.down();
+    hold.setSource(1);
     vi.advanceTimersByTime(HOLD_THRESHOLD_MS - 1);
     expect(hold.holding).toBe(true);
     expect(hold.up()).toBe(true);
@@ -23,7 +23,7 @@ describe("PressHold", () => {
     const onCommit = vi.fn();
     const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
 
-    hold.down();
+    hold.setSource(1);
     vi.advanceTimersByTime(HOLD_THRESHOLD_MS);
 
     expect(onCommit).toHaveBeenCalledTimes(1);
@@ -37,9 +37,9 @@ describe("PressHold", () => {
     const onCommit = vi.fn();
     const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
 
-    hold.down();
+    hold.setSource(1);
     vi.advanceTimersByTime(HOLD_THRESHOLD_MS - 100);
-    hold.down();
+    hold.setSource(1);
     vi.advanceTimersByTime(100);
 
     expect(onCommit).toHaveBeenCalledTimes(1);
@@ -50,6 +50,50 @@ describe("PressHold", () => {
     const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
 
     expect(hold.up()).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("手动报数不合法时拒绝开始按压", () => {
+    const onCommit = vi.fn();
+    const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
+
+    expect(hold.setSource(1, false)).toBe(false);
+    expect(hold.holding).toBe(false);
+    vi.advanceTimersByTime(HOLD_THRESHOLD_MS * 2);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("模式切换、失焦或切后台取消计时器且不提交", () => {
+    const onCommit = vi.fn();
+    const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
+
+    for (const interrupt of ["mode", "tab", "blur", "visibility"] as const) {
+      hold.setSource(1);
+      expect(hold.holding).toBe(true);
+      if (interrupt === "blur" || interrupt === "visibility") {
+        expect(hold.cancel()).toBe(true);
+      } else {
+        expect(hold.up()).toBe(true);
+      }
+      expect(hold.holding).toBe(false);
+      vi.advanceTimersByTime(HOLD_THRESHOLD_MS * 2);
+    }
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("中途切换按压源：旧指针松手不误取消，新指针松手取消", () => {
+    const onCommit = vi.fn();
+    const hold = new PressHold({ thresholdMs: HOLD_THRESHOLD_MS, onCommit });
+
+    hold.setSource(1);
+    expect(hold.up(2)).toBe(false);
+    expect(hold.holding).toBe(true);
+    expect(hold.up(1)).toBe(true);
+    expect(hold.holding).toBe(false);
+
+    hold.setSource(3);
+    expect(hold.cancel()).toBe(true);
+    vi.advanceTimersByTime(HOLD_THRESHOLD_MS * 2);
     expect(onCommit).not.toHaveBeenCalled();
   });
 });

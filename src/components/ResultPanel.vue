@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { PALACES } from "../core/divination/palaces";
+import { computed, ref } from "vue";
 import type { DivinationRecord } from "../types/domain";
 import type { PalmMark } from "../ui/handPath";
 import {
@@ -10,7 +9,8 @@ import {
   palaceViews,
   rulePackKnown,
   sealJudgement,
-  wallClock,
+  shareText,
+  timeFacts,
 } from "../ui/present";
 import HandPalm from "./HandPalm.vue";
 import SealCard from "./SealCard.vue";
@@ -24,22 +24,113 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ restart: [] }>();
+const shareNotice = ref("");
+const sharing = ref(false);
 
 const views = computed(() => palaceViews(props.record));
 const known = computed(() => rulePackKnown(props.record));
 const judgement = computed(() => sealJudgement(props.record));
-const clock = computed(() => wallClock(props.record));
+const facts = computed(() => timeFacts(props.record));
 const lines = computed(() => (props.record.entropy ? entropyLines(props.record.entropy) : []));
 const summary = computed(() => (props.record.entropy ? entropySummary(props.record.entropy) : ""));
 const marks = computed<PalmMark[]>(() =>
   props.record.palaces.map((palace, position) => ({ palace, order: position + 1 })),
 );
 
-const timeCompare = computed(() => {
-  if (props.record.mode === "time") return "本次即时间起课";
-  const palaces = props.record.timePalaces;
-  return palaces ? palaces.map((index) => PALACES[index]).join(" → ") : "—";
-});
+async function copyShareText(): Promise<void> {
+  sharing.value = true;
+  try {
+    await navigator.clipboard.writeText(shareText(props.record).text);
+    shareNotice.value = "判笺文本已复制（不含所问之事）";
+  } catch {
+    shareNotice.value = "复制失败，请检查浏览器剪贴板权限";
+  } finally {
+    sharing.value = false;
+  }
+}
+
+function wrapLine(context: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const char of text) {
+    if (char === "\n") {
+      lines.push(line);
+      line = "";
+      continue;
+    }
+    if (context.measureText(line + char).width > maxWidth && line) {
+      lines.push(line);
+      line = char;
+    } else {
+      line += char;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function downloadShareImage(): void {
+  shareNotice.value = "";
+  if (typeof document === "undefined") return;
+  const { text } = shareText(props.record);
+  const canvas = document.createElement("canvas");
+  const scale = 2;
+  const width = 720;
+  const height = 1040;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    shareNotice.value = "当前浏览器无法绘制分享图";
+    return;
+  }
+  context.scale(scale, scale);
+  context.fillStyle = "#f7f4ee";
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = "#d7dfd9";
+  context.lineWidth = 2;
+  context.strokeRect(28, 28, width - 56, height - 56);
+  context.fillStyle = "#253d34";
+  context.font = "600 34px serif";
+  context.fillText("壬境 · 小六壬判笺", 56, 96);
+  context.font = "22px sans-serif";
+  context.fillStyle = "#40594f";
+
+  const lines = wrapLine(context, text, width - 112).flatMap((line) =>
+    line === "" ? [""] : wrapLine(context, line, width - 112),
+  );
+  let y = 156;
+  for (const line of lines.slice(1)) {
+    if (y > height - 60) break;
+    context.fillText(line, 56, y);
+    y += 38;
+  }
+  context.fillStyle = "#7a8a82";
+  context.font = "18px sans-serif";
+  context.fillText("已脱敏 · 不含所问之事", 56, height - 54);
+
+  const link = document.createElement("a");
+  link.download = `renjing-seal-${props.record.id}.png`;
+  link.href = canvas.toDataURL("image/png");
+  document.body.append(link);
+  link.click();
+  link.remove();
+  shareNotice.value = "判笺 PNG 已生成（不含所问之事）";
+}
+
+async function nativeShare(): Promise<void> {
+  if (typeof navigator.share !== "function") {
+    shareNotice.value = "当前浏览器不支持系统分享，可复制文本或下载 PNG";
+    return;
+  }
+  try {
+    await navigator.share({ title: "壬境 · 小六壬判笺", text: shareText(props.record).text });
+    shareNotice.value = "已调起系统分享";
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") return;
+    shareNotice.value = "系统分享未完成，可复制文本或下载 PNG";
+  }
+}
 </script>
 
 <template>
@@ -107,6 +198,45 @@ const timeCompare = computed(() => {
           >
             再起一课
           </button>
+          <div class="result__share">
+            <p class="result__share-label">
+              分享 / 保存判笺
+            </p>
+            <div class="result__share-actions">
+              <button
+                class="button button--small"
+                type="button"
+                :disabled="sharing"
+                @click="copyShareText"
+              >
+                复制判笺文本
+              </button>
+              <button
+                class="button button--small"
+                type="button"
+                @click="downloadShareImage"
+              >
+                保存判笺 PNG
+              </button>
+              <button
+                class="button button--small"
+                type="button"
+                @click="nativeShare"
+              >
+                系统分享
+              </button>
+            </div>
+            <p
+              v-if="shareNotice"
+              class="panel__hint"
+              role="status"
+            >
+              {{ shareNotice }}
+            </p>
+            <p class="result__share-note">
+              默认不含「所问之事」，全程不发起网络请求
+            </p>
+          </div>
         </div>
       </div>
 
@@ -135,27 +265,23 @@ const timeCompare = computed(() => {
       </summary>
 
       <dl class="facts">
-        <div class="facts__row">
-          <dt>时间起课对照</dt>
-          <dd>{{ timeCompare }}</dd>
-        </div>
-        <div class="facts__row">
-          <dt>起课时刻</dt>
+        <div
+          v-for="fact in facts"
+          :key="fact.label"
+          class="facts__row"
+        >
+          <dt>{{ fact.label }}</dt>
           <dd>
-            {{ clock.text }}（{{ record.timezone }}）
+            {{ fact.text }}
             <span
-              v-if="clock.degraded"
+              v-if="fact.note"
               class="facts__note"
-            >时区标识无法解析，已按 UTC 显示</span>
+            >{{ fact.note }}</span>
           </dd>
         </div>
         <div class="facts__row">
           <dt>规则包</dt>
           <dd>{{ record.ruleId }}</dd>
-        </div>
-        <div class="facts__row">
-          <dt>换日口径</dt>
-          <dd>{{ record.dayBoundary }}</dd>
         </div>
         <div
           v-if="record.question"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+const props = withDefaults(defineProps<{ label?: string }>(), { label: "起课说明" });
 const dialog = ref<HTMLDialogElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
 
@@ -28,13 +29,15 @@ function onDialogClick(event: MouseEvent): void {
     class="help-open"
     type="button"
     aria-haspopup="dialog"
+    :aria-label="props.label === '?' ? '起课说明' : undefined"
     @click="openDialog"
   >
     <span
+      v-if="props.label !== '?'"
       class="help-open__mark"
       aria-hidden="true"
     >?</span>
-    起课说明
+    {{ props.label }}
   </button>
 
   <dialog

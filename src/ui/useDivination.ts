@@ -5,7 +5,7 @@ import { EntropyManager } from "../core/entropy/EntropyManager";
 import { InteractionProvider } from "../core/entropy/InteractionProvider";
 import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
 import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
-import { HistoryStore, type ImportSummary } from "../storage/HistoryStore";
+import { HistoryStore, type ImportPlan, type ImportSummary } from "../storage/HistoryStore";
 import type { DayBoundary, DivinationRecord } from "../types/domain";
 import { handPlan, stepIntervalMs, type HandStep } from "./handPath";
 
@@ -210,14 +210,27 @@ export function useDivination() {
     return store.exportJSON();
   }
 
-  async function importRecords(text: string): Promise<ImportSummary> {
-    const summary = await store.importJSON(text);
+  function previewImport(text: string): Promise<ImportPlan> {
+    return store.previewImport(text);
+  }
+
+  async function confirmImport(plan: ImportPlan): Promise<ImportSummary> {
+    const summary = await store.confirmImport(plan);
     await refreshHistory();
     return summary;
   }
 
+  /** 兼容旧调用：试算并立即导入。 */
+  async function importRecords(text: string): Promise<ImportSummary> {
+    return confirmImport(await previewImport(text));
+  }
+
   function onVisibilityChange(): void {
     if (document.hidden) cancel();
+  }
+
+  function onWindowBlur(): void {
+    if (running.value) cancel();
   }
 
   function onMotionChange(event: MediaQueryListEvent): void {
@@ -230,6 +243,7 @@ export function useDivination() {
     reducedMotion.value = mediaQuery.matches;
     mediaQuery.addEventListener("change", onMotionChange);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", onWindowBlur);
     void refreshHistory();
   });
 
@@ -238,6 +252,7 @@ export function useDivination() {
     stopFinger();
     mediaQuery?.removeEventListener("change", onMotionChange);
     document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("blur", onWindowBlur);
   });
 
   return {
@@ -263,6 +278,8 @@ export function useDivination() {
     refreshHistory,
     removeRecord,
     exportRecords,
+    previewImport,
+    confirmImport,
     importRecords,
   };
 }

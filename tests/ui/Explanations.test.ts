@@ -51,7 +51,16 @@ describe("结果与历史说明", () => {
       createSSRApp(HistoryPanel, {
         records: [],
         exportRecords: async () => "",
-        importRecords: async () => ({ imported: 0, duplicates: 0, rejected: [] }),
+        previewImport: async () => ({
+          summary: { imported: 0, duplicates: 0, rejected: [], timezoneUnverified: 0 },
+          accepted: [],
+        }),
+        confirmImport: async () => ({
+          imported: 0,
+          duplicates: 0,
+          rejected: [],
+          timezoneUnverified: 0,
+        }),
       }),
     );
     expect(html).toContain("记录仅存本机浏览器");

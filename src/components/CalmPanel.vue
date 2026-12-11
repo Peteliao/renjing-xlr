@@ -23,13 +23,16 @@ const emit = defineEmits<{
   "update:manualNumbers": [value: [string, string, string]];
   start: [];
   holdCommit: [];
+  invalidManual: [];
 }>();
 
 const areaRef = ref<HTMLElement | null>(null);
 const holding = ref(false);
+const holdNotice = ref(false);
 // 本地草稿：同一事件循环内连发多个 input（如浏览器自动填充）时不能读陈旧 props，否则会互相覆盖。
 const numbers = ref<[string, string, string]>([...props.manualNumbers]);
 let detach: (() => void) | undefined;
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch(
   () => props.manualNumbers,
@@ -49,31 +52,62 @@ const hold = new PressHold({
 const MODE_HINTS: Record<DivineMode, string> = {
   entropy: "由触摸与时序采样生成三数，同一刻也可不同课。",
   time: "按当下时辰与农历推算，同一时辰结果固定。",
-  manual: "自报 1–999 三个整数，便于复现或对照。",
+  manual: "自报 1–999 三个整数，再按掌或点按钮起课。",
 };
 
 const modeHint = computed(() => MODE_HINTS[props.mode]);
-
-const manualValid = computed(() =>
-  numbers.value.every((raw) => {
-    const n = Number(raw);
-    return raw.trim().length > 0 && Number.isSafeInteger(n) && n >= 1 && n <= 999;
-  }),
+const manualNumbersValid = computed(() =>
+  numbers.value.every(
+    (value) =>
+      value.trim().length > 0 &&
+      Number.isSafeInteger(Number(value)) &&
+      Number(value) >= 1 &&
+      Number(value) <= 999,
+  ),
 );
+const valid = computed(() => props.mode !== "manual" || manualNumbersValid.value);
+const canStart = computed(() => !props.busy && valid.value);
 
-const canStart = computed(() => !props.busy && (props.mode !== "manual" || manualValid.value));
-
-function onPointerDown(event: PointerEvent): void {
-  if (props.busy || !event.isPrimary || event.button !== 0) return;
-  holding.value = true;
-  hold.down();
+/** 唯一的起课前置校验：三路入口共用，不合法时就地提示并阻止长按聚力。 */
+function guardStart(): boolean {
+  holdNotice.value = false;
+  if (canStart.value) return true;
+  holdNotice.value = true;
+  if (noticeTimer !== undefined) clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    holdNotice.value = false;
+    noticeTimer = undefined;
+  }, 2400);
+  emit("invalidManual");
+  return false;
 }
 
-function onPointerUp(): void {
-  if (hold.up()) holding.value = false;
+function requestStart(): void {
+  if (guardStart()) emit("start");
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (!event.isPrimary || event.button !== 0) return;
+  if (!guardStart()) return;
+  holding.value = hold.setSource(event.pointerId, canStart.value);
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (hold.up(event.pointerId)) holding.value = false;
+}
+
+function cancelPress(): void {
+  hold.cancel();
+  holding.value = false;
+}
+
+function changeMode(value: DivineMode): void {
+  cancelPress();
+  emit("update:mode", value);
 }
 
 function updateNumber(index: number, value: string): void {
+  cancelPress();
   const next = [...numbers.value] as [string, string, string];
   next[index] = value;
   numbers.value = next;
@@ -82,11 +116,14 @@ function updateNumber(index: number, value: string): void {
 
 onMounted(() => {
   if (areaRef.value) detach = props.interaction.attach(areaRef.value);
+  window.addEventListener("blur", cancelPress);
 });
 
 onBeforeUnmount(() => {
-  hold.up();
+  cancelPress();
+  if (noticeTimer !== undefined) clearTimeout(noticeTimer);
   detach?.();
+  window.removeEventListener("blur", cancelPress);
 });
 </script>
 
@@ -95,6 +132,22 @@ onBeforeUnmount(() => {
     <p class="calm__status">
       {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
     </p>
+
+    <div class="calm__question-wrap">
+      <label
+        class="calm__question-label"
+        for="calm-question"
+      >所问之事（可选）</label>
+      <input
+        id="calm-question"
+        class="field__input calm__question"
+        type="text"
+        maxlength="200"
+        placeholder="写下此刻所问（可留空）"
+        :value="question"
+        @input="emit('update:question', ($event.target as HTMLInputElement).value)"
+      >
+    </div>
 
     <div class="calm__grid">
       <div class="calm__col">
@@ -110,7 +163,7 @@ onBeforeUnmount(() => {
                 name="mode"
                 value="entropy"
                 :checked="mode === 'entropy'"
-                @change="emit('update:mode', 'entropy')"
+                @change="changeMode('entropy')"
               >
               <span class="seg__label">报数起课</span>
             </label>
@@ -121,7 +174,7 @@ onBeforeUnmount(() => {
                 name="mode"
                 value="time"
                 :checked="mode === 'time'"
-                @change="emit('update:mode', 'time')"
+                @change="changeMode('time')"
               >
               <span class="seg__label">时间起课</span>
             </label>
@@ -132,7 +185,7 @@ onBeforeUnmount(() => {
                 name="mode"
                 value="manual"
                 :checked="mode === 'manual'"
-                @change="emit('update:mode', 'manual')"
+                @change="changeMode('manual')"
               >
               <span class="seg__label">手动报数</span>
             </label>
@@ -167,45 +220,19 @@ onBeforeUnmount(() => {
             >
           </label>
           <p
-            v-if="!manualValid"
+            v-if="!manualNumbersValid"
             class="panel__hint numbers__hint"
           >
             请输入 1–999 的整数
           </p>
         </fieldset>
-
-        <div class="calm__question-wrap">
-          <input
-            class="field__input calm__question"
-            type="text"
-            maxlength="200"
-            placeholder="所问之事（可选）"
-            aria-label="所问之事（可选）"
-            :value="question"
-            @input="emit('update:question', ($event.target as HTMLInputElement).value)"
-          >
-        </div>
-
-        <div class="calm__start">
-          <button
-            class="button button--primary calm__start-btn"
-            type="button"
-            :disabled="!canStart"
-            @click="emit('start')"
-          >
-            即刻起课
-          </button>
-          <p class="calm__keys">
-            聚焦后可按空格 / 回车起课
-          </p>
-        </div>
       </div>
 
       <div class="calm__palm">
         <div
           ref="areaRef"
           class="palm"
-          :class="{ 'palm--active': holding }"
+          :class="{ 'palm--active': holding, 'palm--blocked': !valid }"
           @pointerdown="onPointerDown"
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
@@ -216,10 +243,17 @@ onBeforeUnmount(() => {
             class="palm__focus"
             aria-hidden="true"
           >
-            <span class="palm__focus-dot" />
+            <span class="palm__focus-ring" />
             <span>长按聚气</span>
           </div>
         </div>
+        <p
+          v-if="holdNotice"
+          class="calm__hold-notice"
+          role="alert"
+        >
+          请先填写三个有效的 1–999 整数，再长按聚力
+        </p>
         <p class="palm__hint">
           按住掌心 {{ HOLD_THRESHOLD_MS / 1000 }} 秒聚气起课，提前松手不起课
         </p>
@@ -227,6 +261,26 @@ onBeforeUnmount(() => {
           触摸与指针时序会作为环境样本参与本次起课
         </p>
       </div>
+    </div>
+
+    <div class="calm__start">
+      <button
+        class="button button--primary calm__start-btn"
+        type="button"
+        :disabled="!canStart"
+        @click="requestStart"
+      >
+        即刻起课
+      </button>
+      <p
+        v-if="!manualNumbersValid && mode === 'manual'"
+        class="panel__hint calm__start-hint"
+      >
+        请先填写三个有效的 1–999 整数
+      </p>
+      <p class="calm__keys">
+        聚焦后可按空格 / 回车起课
+      </p>
     </div>
   </section>
 </template>

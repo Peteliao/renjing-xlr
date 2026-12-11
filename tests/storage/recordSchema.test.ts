@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { chant, chantByTime } from "../../src/core/divination/chant";
 import {
+  inspectRecord,
+  isTimeZoneRecognized,
   lunarFromAnchor,
   QUESTION_MAX_LENGTH,
   RecordValidationError,
+  timezoneUnverifiedText,
   validateRecord,
 } from "../../src/storage/recordSchema";
 import type { DayBoundary, DivinationRecord } from "../../src/types/domain";
@@ -226,5 +229,22 @@ describe("validateRecord", () => {
     const manual = { ...baseManualRecord, timezone: "Not/AZone" };
     expect(validateRecord(manual).timePalaces).toEqual([0, 0, 0]);
     rejects({ ...manual, timePalaces: [1, 0, 0] }, /timePalaces/);
+  });
+
+  it("未知时区在报告中标为未核验，合法记录仍可通过", () => {
+    expect(isTimeZoneRecognized("Asia/Taipei")).toBe(true);
+    expect(isTimeZoneRecognized("Not/AZone")).toBe(false);
+
+    const manual = { ...baseManualRecord, timezone: "Not/AZone" };
+    const report = inspectRecord(manual);
+    expect(report.record).toEqual(manual);
+    expect(report.timezoneUnverified).toBe(true);
+    expect(timezoneUnverifiedText("Not/AZone")).toContain("Not/AZone");
+
+    const known = inspectRecord(baseManualRecord);
+    expect(known.timezoneUnverified).toBe(false);
+    const rejected = inspectRecord({ ...manual, timePalaces: [1, 0, 0] });
+    expect(rejected.record).toBeUndefined();
+    expect(rejected.timezoneUnverified).toBe(true);
   });
 });

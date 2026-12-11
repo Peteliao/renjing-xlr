@@ -1,28 +1,61 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { ImportSummary } from "../storage/HistoryStore";
-import { MAX_IMPORT_BYTES } from "../storage/recordSchema";
+import type { ImportPlan, ImportSummary } from "../storage/HistoryStore";
 import type { DivinationRecord } from "../types/domain";
-import { importErrorText, modeLabel, palaceViews, wallClock } from "../ui/present";
+import {
+  filterRecords,
+  importErrorText,
+  modeLabel,
+  type ModeFilter,
+  type PalaceFilter,
+  palaceViews,
+  wallClock,
+} from "../ui/present";
+import { MAX_IMPORT_BYTES } from "../storage/recordSchema";
 
 const props = defineProps<{
   records: DivinationRecord[];
   error?: string;
   exportRecords: () => Promise<string>;
-  importRecords: (text: string) => Promise<ImportSummary>;
+  previewImport: (text: string) => Promise<ImportPlan>;
+  confirmImport: (plan: ImportPlan) => Promise<ImportSummary>;
 }>();
 
 const emit = defineEmits<{ select: [record: DivinationRecord]; remove: [id: string] }>();
+
+const modeOptions: { value: ModeFilter; label: string }[] = [
+  { value: "all", label: "全部" },
+  { value: "entropy", label: "报数" },
+  { value: "time", label: "时间" },
+  { value: "manual", label: "手动" },
+];
+const palaceOptions: { value: PalaceFilter; label: string }[] = [
+  { value: "all", label: "全部" },
+  { value: 0, label: "大安" },
+  { value: 1, label: "留连" },
+  { value: 2, label: "速喜" },
+  { value: 3, label: "赤口" },
+  { value: 4, label: "小吉" },
+  { value: 5, label: "空亡" },
+];
 
 const confirmId = ref<string | undefined>();
 const summary = ref<ImportSummary | undefined>();
 const importError = ref<string | undefined>();
 const busy = ref(false);
+const query = ref("");
+const modeFilter = ref<ModeFilter>("all");
+const palaceFilter = ref<PalaceFilter>("all");
+const pending = ref<{ text: string; plan: ImportPlan } | undefined>();
 
 function itemTitle(record: DivinationRecord): string {
   return palaceViews(record)
     .map((palace) => palace.name)
     .join(" → ");
+}
+
+function filtered(records: readonly DivinationRecord[]): DivinationRecord[] {
+  return filterRecords(records, query.value, modeFilter.value, palaceFilter.value);
 }
 
 function askRemove(id: string): void {
@@ -63,16 +96,37 @@ async function onFile(event: Event): Promise<void> {
   busy.value = true;
   summary.value = undefined;
   importError.value = undefined;
+  pending.value = undefined;
   try {
     if (file.size > MAX_IMPORT_BYTES) {
       throw new Error(`导入文件超过 ${MAX_IMPORT_BYTES} 字节上限`);
     }
-    summary.value = await props.importRecords(await file.text());
+    const text = await file.text();
+    const plan = await props.previewImport(text);
+    pending.value = { text, plan };
   } catch (err) {
     importError.value = importErrorText(err);
   } finally {
     busy.value = false;
   }
+}
+
+async function confirmPending(): Promise<void> {
+  if (!pending.value) return;
+  busy.value = true;
+  importError.value = undefined;
+  try {
+    summary.value = await props.confirmImport(pending.value.plan);
+    pending.value = undefined;
+  } catch (err) {
+    importError.value = importErrorText(err);
+  } finally {
+    busy.value = false;
+  }
+}
+
+function cancelPending(): void {
+  pending.value = undefined;
 }
 </script>
 
@@ -87,11 +141,64 @@ async function onFile(event: Event): Promise<void> {
     >
       {{ error }}
     </p>
+
+    <div class="history__filters">
+      <label class="history__search">
+        <span class="visually-hidden">搜索所问之事或宫位名</span>
+        <input
+          v-model="query"
+          class="field__input"
+          type="search"
+          placeholder="搜所问之事 / 宫位名"
+        >
+      </label>
+      <div
+        class="history__pills"
+        role="group"
+        aria-label="起课模式筛选"
+      >
+        <button
+          v-for="option in modeOptions"
+          :key="option.value"
+          class="history__pill"
+          :class="{ 'history__pill--on': modeFilter === option.value }"
+          type="button"
+          :aria-pressed="modeFilter === option.value"
+          @click="modeFilter = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <div
+        class="history__pills"
+        role="group"
+        aria-label="最终落宫筛选"
+      >
+        <button
+          v-for="option in palaceOptions"
+          :key="option.value"
+          class="history__pill"
+          :class="{ 'history__pill--on': palaceFilter === option.value }"
+          type="button"
+          :aria-pressed="palaceFilter === option.value"
+          @click="palaceFilter = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+    </div>
+
     <p
       v-if="records.length === 0"
       class="history__empty"
     >
       暂无记录。每次起课会自动保存到本机，也可导入此前导出的 JSON。
+    </p>
+    <p
+      v-else-if="filtered.length === 0"
+      class="history__empty"
+    >
+      没有符合条件的记录，试试清空搜索或筛选。
     </p>
 
     <ul
@@ -99,7 +206,7 @@ async function onFile(event: Event): Promise<void> {
       class="history"
     >
       <li
-        v-for="record in records"
+        v-for="record in filtered(records)"
         :key="record.id"
         class="history__item"
       >
@@ -166,6 +273,69 @@ async function onFile(event: Event): Promise<void> {
       记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。
     </p>
 
+    <div
+      v-if="pending"
+      class="import-preview"
+      role="dialog"
+      aria-modal="true"
+      aria-label="导入前确认"
+    >
+      <h3 class="panel__title">
+        导入前确认
+      </h3>
+      <p class="import-preview__line">
+        即将新增 {{ pending.plan.summary.imported }} 条、重复跳过
+        {{ pending.plan.summary.duplicates }} 条、拒绝
+        {{ pending.plan.summary.rejected.length }} 条。
+      </p>
+      <p
+        v-if="pending.plan.summary.timezoneUnverified > 0"
+        class="panel__hint"
+      >
+        未核验时区 {{ pending.plan.summary.timezoneUnverified }} 条：原时区在当前设备无法核验时间依据，导入后详情会标注。
+      </p>
+      <ul
+        v-if="pending.plan.summary.rejected.length > 0"
+        class="import-summary__list"
+      >
+        <li
+          v-for="item in pending.plan.summary.rejected"
+          :key="item.index"
+        >
+          第 {{ item.index + 1 }} 条<template v-if="item.id">
+            （{{ item.id }}）
+          </template>：{{ item.reason }}
+          <template v-if="item.timezoneUnverified">
+            ；原时区在当前设备无法核验时间依据
+          </template>
+        </li>
+      </ul>
+      <div class="import-preview__actions">
+        <button
+          class="button button--small"
+          type="button"
+          @click="onExport"
+        >
+          导入前先导出当前记录备份
+        </button>
+        <button
+          class="button button--small button--primary"
+          type="button"
+          :disabled="busy"
+          @click="confirmPending"
+        >
+          确认导入
+        </button>
+        <button
+          class="button button--small"
+          type="button"
+          @click="cancelPending"
+        >
+          取消
+        </button>
+      </div>
+    </div>
+
     <p
       v-if="importError"
       class="panel__hint"
@@ -181,7 +351,9 @@ async function onFile(event: Event): Promise<void> {
     >
       <p class="import-summary__line">
         导入完成：成功 {{ summary.imported }} 条 / 跳过重复 {{ summary.duplicates }} 条 / 拒绝
-        {{ summary.rejected.length }} 条
+        {{ summary.rejected.length }} 条<template v-if="summary.timezoneUnverified > 0">
+          / 未核验时区 {{ summary.timezoneUnverified }} 条
+        </template>
       </p>
       <ul
         v-if="summary.rejected.length > 0"

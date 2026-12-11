@@ -36,7 +36,8 @@ const {
   reset,
   removeRecord,
   exportRecords,
-  importRecords,
+  previewImport,
+  confirmImport,
 } = useDivination();
 
 const brandMark = `${import.meta.env.BASE_URL}标徽.svg`;
@@ -144,7 +145,7 @@ onBeforeUnmount(() => {
           :aria-pressed="tab === 'history'"
           @click="tab = 'history'"
         >
-          历史（{{ history.length }}）
+          历史{{ history.length ? ` ${history.length}` : "" }}
         </button>
         <button
           class="tabs__btn"
@@ -156,7 +157,10 @@ onBeforeUnmount(() => {
           设置
         </button>
       </nav>
-      <HelpDialog />
+      <HelpDialog
+        class="tabs__help"
+        label="?"
+      />
     </div>
 
     <p
@@ -272,7 +276,8 @@ onBeforeUnmount(() => {
         :records="history"
         :error="historyError"
         :export-records="exportRecords"
-        :import-records="importRecords"
+        :preview-import="previewImport"
+        :confirm-import="confirmImport"
         @select="selected = $event"
         @remove="onRemove"
       />

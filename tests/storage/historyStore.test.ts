@@ -85,8 +85,8 @@ describe("HistoryStore", () => {
     const json = await source.exportJSON();
 
     const target = newStore();
-    expect(await target.importJSON(json)).toEqual({ imported: 3, duplicates: 0, rejected: [] });
-    expect(await target.importJSON(json)).toEqual({ imported: 0, duplicates: 3, rejected: [] });
+    expect(await target.importJSON(json)).toEqual({ imported: 3, duplicates: 0, rejected: [], timezoneUnverified: 0 });
+    expect(await target.importJSON(json)).toEqual({ imported: 0, duplicates: 3, rejected: [], timezoneUnverified: 0 });
     expect((await target.list()).length).toBe(3);
   });
 
@@ -98,7 +98,7 @@ describe("HistoryStore", () => {
       envelope([{ ...baseTimeRecord, question: "导入" }]),
     );
 
-    expect(summary).toEqual({ imported: 0, duplicates: 1, rejected: [] });
+    expect(summary).toEqual({ imported: 0, duplicates: 1, rejected: [], timezoneUnverified: 0 });
     expect((await store.get(baseTimeRecord.id))?.question).toBe("本地");
     expect((await store.get(baseTimeRecord.id))?.anchor).toBe(baseTimeRecord.anchor);
   });
@@ -141,7 +141,7 @@ describe("HistoryStore", () => {
   it("文件内重复 id 只导入一次", async () => {
     const store = newStore();
     const summary = await store.importJSON(envelope([baseTimeRecord, baseTimeRecord]));
-    expect(summary).toEqual({ imported: 1, duplicates: 1, rejected: [] });
+    expect(summary).toEqual({ imported: 1, duplicates: 1, rejected: [], timezoneUnverified: 0 });
   });
 
   it("跨夏令时与跨时区的合法记录可导入", async () => {
@@ -162,6 +162,7 @@ describe("HistoryStore", () => {
       imported: 1,
       duplicates: 0,
       rejected: [],
+      timezoneUnverified: 0,
     });
     expect((await store.get("dst"))?.lunar).toEqual(lunar);
   });
@@ -173,13 +174,56 @@ describe("HistoryStore", () => {
     expect((await store.get(baseTimeRecord.id))?.ruleId).toBe("unknown-pack");
   });
 
-  it("导出信封结构固定", async () => {
+  it("导出信封结构固定，并带 appVersion 与 exportedAt", async () => {
     const store = newStore();
     await store.save(baseTimeRecord);
     const parsed = JSON.parse(await store.exportJSON()) as ExportEnvelope;
     expect(parsed.app).toBe("renjing-xlr");
     expect(parsed.formatVersion).toBe(1);
+    expect(parsed.appVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(parsed.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(parsed.records).toHaveLength(1);
+  });
+
+  it("试算预览不写入；确认后才按单事务导入", async () => {
+    const backend = new SpyBatchBackend();
+    const store = new HistoryStore({ backend });
+    await store.save(baseTimeRecord);
+
+    const plan = await store.previewImport(
+      envelope([baseManualRecord, { ...baseEntropyRecord, palaces: [5, 5, 5] }, baseTimeRecord]),
+    );
+    expect(plan.summary).toEqual({
+      imported: 1,
+      duplicates: 1,
+      rejected: [{ index: 1, id: baseEntropyRecord.id, reason: expect.stringMatching(/复算/) }],
+      timezoneUnverified: 0,
+    });
+    expect(backend.batches).toHaveLength(0);
+    expect((await store.list()).map((record) => record.id)).toEqual([baseTimeRecord.id]);
+
+    expect(await store.confirmImport(plan)).toEqual(plan.summary);
+    expect(backend.batches).toHaveLength(1);
+    expect((await store.list()).map((record) => record.id).sort()).toEqual(
+      [baseTimeRecord.id, baseManualRecord.id].sort(),
+    );
+  });
+
+  it("未知时区记录在预览中计入未核验条数，旧备份无 appVersion 也可导入", async () => {
+    const store = newStore();
+    const unverified = { ...baseManualRecord, id: "unknown-zone", timezone: "Not/AZone" };
+    const oldBackup = JSON.stringify({
+      app: "renjing-xlr",
+      formatVersion: 1,
+      exportedAt: "2024-01-01T00:00:00.000Z",
+      records: [unverified],
+    });
+
+    const plan = await store.previewImport(oldBackup);
+    expect(plan.summary.imported).toBe(1);
+    expect(plan.summary.timezoneUnverified).toBe(1);
+    await store.confirmImport(plan);
+    expect((await store.get("unknown-zone"))?.timezone).toBe("Not/AZone");
   });
 
   it("全部校验去重后一次 putMany 写入，拒绝项与冲突项不进批次", async () => {

@@ -9,6 +9,7 @@ import {
   type PalaceExtras,
 } from "../core/divination/rules";
 import type { DivinationRecord, LunarSnapshot } from "../types/domain";
+import { isTimeZoneRecognized, timezoneUnverifiedText } from "../storage/recordSchema";
 
 export const SHICHEN_NAMES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"] as const;
 
@@ -187,8 +188,102 @@ export function entropySummary(report: EntropyReport): string {
   return report.fallback ? "本次仅由基础随机数完成" : "本次由基础随机数与环境采样共同完成";
 }
 
+export interface TimeFact {
+  label: string;
+  text: string;
+  note?: string;
+}
+
+/** 批封明细的完整时间依据；不修改存储记录，纯展示层推导。 */
+export function timeFacts(record: DivinationRecord): TimeFact[] {
+  const clock = wallClock(record);
+  const recognized = isTimeZoneRecognized(record.timezone);
+  const date = new Date(record.anchor);
+  const utcText = Number.isNaN(date.getTime()) ? record.anchor : date.toISOString();
+  const compare = record.mode === "time"
+    ? "本次即时间起课"
+    : record.timePalaces
+      ? `${record.timePalaces.map((index) => PALACES[index]).join(" → ")}（三数 ${record.inputs.join(" · ")}）`
+      : "—";
+
+  return [
+    {
+      label: "起课时刻（本地公历）",
+      text: clock.text,
+      note: recognized ? undefined : timezoneUnverifiedText(record.timezone),
+    },
+    {
+      label: "UTC 精确时刻（ISO）",
+      text: utcText,
+    },
+    {
+      label: "IANA 时区",
+      text: record.timezone,
+      note: recognized ? undefined : "原时区在当前设备无法核验时间依据",
+    },
+    {
+      label: "农历",
+      text: `农历 ${record.lunar.year} 年${record.lunar.isLeap ? "闰" : ""}${record.lunar.month} 月 ${record.lunar.day} 日`,
+      note: record.lunar.isLeap ? "闰月" : undefined,
+    },
+    {
+      label: "时辰",
+      text: `${shichenName(record.lunar.shichen)}时（${record.lunar.shichen}）`,
+    },
+    { label: "换日口径", text: record.dayBoundary },
+    { label: "时间起课对照三数", text: compare },
+  ];
+}
+
+export type ModeFilter = "all" | "entropy" | "time" | "manual";
+export type PalaceFilter = "all" | number;
+
+/** 历史页轻量筛选：关键字匹配所问之事或宫位名；模式与最终落宫独立组合。 */
+export function filterRecords(
+  records: readonly DivinationRecord[],
+  query: string,
+  mode: ModeFilter,
+  palace: PalaceFilter,
+): DivinationRecord[] {
+  const needle = query.trim().toLocaleLowerCase();
+  return records.filter((record) => {
+    if (mode !== "all") {
+      const actual: ModeFilter = record.mode === "time"
+        ? "time"
+        : record.numberSource === "manual" ? "manual" : "entropy";
+      if (actual !== mode) return false;
+    }
+    if (palace !== "all" && record.palaces[2] !== palace) return false;
+    if (!needle) return true;
+    if (record.question?.toLocaleLowerCase().includes(needle)) return true;
+    return palaceViews(record).some((view) => view.name.toLocaleLowerCase().includes(needle));
+  });
+}
+
 /** 整包拒绝时的提示；信封版本不匹配单独说明为「版本不支持」。 */
 export function importErrorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   return raw.includes("formatVersion") ? `文件版本不支持（${raw}）` : raw;
+}
+
+export interface ShareText {
+  text: string;
+  hasQuestion: boolean;
+}
+
+/** 判笺分享文案：绝不拼接 record.question。 */
+export function shareText(record: DivinationRecord): ShareText {
+  const judgement = sealJudgement(record);
+  const names = palaceViews(record).map((view) => view.name).join(" → ");
+  const lines = [
+    "壬境 · 小六壬判笺",
+    `${modeLabel(record)} · 三宫 ${names}`,
+    `入宫三数 ${record.inputs.join(" · ")}`,
+  ];
+  if (judgement) {
+    lines.push(`归宿 ${judgement.headline}`, `三才 ${judgement.stages.map((stage) => stage.name).join(" → ")}`);
+    lines.push(`合批 ${judgement.relation} · ${judgement.verdict}`);
+  }
+  lines.push(lunarText(record.lunar), "传统文化娱乐参考，不构成医疗、投资、法律等决策依据");
+  return { text: lines.join("\n"), hasQuestion: false };
 }

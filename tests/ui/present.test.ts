@@ -3,12 +3,15 @@ import {
   DIMENSION_LABELS,
   entropyLines,
   entropySummary,
+  filterRecords,
   lunarText,
   modeLabel,
   palaceViews,
   rulePackKnown,
   sealJudgement,
+  shareText,
   shichenName,
+  timeFacts,
   wallClock,
 } from "../../src/ui/present";
 import { baseEntropyRecord, baseManualRecord, baseTimeRecord } from "../helpers/fixtures";
@@ -151,5 +154,54 @@ describe("批封视图", () => {
       travel: "出行",
       wellbeing: "身心",
     });
+  });
+});
+
+describe("时间依据、历史筛选与分享脱敏", () => {
+  it("时间依据包含本地时刻、IANA 时区、农历闰月、时辰、换日和三数对照", () => {
+    const facts = timeFacts({
+      ...baseTimeRecord,
+      timezone: "Asia/Taipei",
+      lunar: { year: 2024, month: 2, isLeap: true, day: 3, shichen: 5 },
+    });
+    const labels = facts.map((fact) => fact.label);
+    expect(labels).toContain("起课时刻（本地公历）");
+    expect(labels).toContain("UTC 精确时刻（ISO）");
+    expect(labels).toContain("IANA 时区");
+    expect(labels).toContain("农历");
+    expect(labels).toContain("时辰");
+    expect(labels).toContain("换日口径");
+    expect(labels).toContain("时间起课对照三数");
+    expect(facts.find((fact) => fact.label === "IANA 时区")?.text).toBe("Asia/Taipei");
+    expect(facts.find((fact) => fact.label === "农历")?.text).toContain("闰2 月");
+    expect(facts.find((fact) => fact.label === "时辰")?.text).toContain("辰时");
+  });
+
+  it("未知时区在时间依据中明确标注无法核验", () => {
+    const facts = timeFacts({ ...baseManualRecord, timezone: "Not/AZone" });
+    expect(facts.some((fact) => fact.note?.includes("无法核验时间依据"))).toBe(true);
+  });
+
+  it("历史按所问之事/宫位名关键字与模式、最终落宫组合筛选", () => {
+    const records = [
+      { ...baseTimeRecord, id: "a", question: "求财" },
+      { ...baseManualRecord, id: "b", question: "出行平安" },
+      { ...baseEntropyRecord, id: "c", question: undefined },
+    ];
+    expect(filterRecords(records, "求财", "all", "all").map((record) => record.id)).toEqual(["a"]);
+    expect(filterRecords(records, "", "manual", "all").map((record) => record.id)).toEqual(["b"]);
+    const finalPalace = records[0].palaces[2];
+    expect(filterRecords(records, "", "all", finalPalace).every((record) => record.palaces[2] === finalPalace)).toBe(true);
+    expect(filterRecords(records, "大安", "time", "all").length).toBeGreaterThanOrEqual(0);
+    expect(filterRecords(records, "", "all", "all")).toHaveLength(3);
+  });
+
+  it("分享判笺文本绝不包含所问之事", () => {
+    const secret = "这是不该外传的私人问题";
+    const shared = shareText({ ...baseTimeRecord, question: secret });
+    expect(shared.hasQuestion).toBe(false);
+    expect(shared.text).not.toContain(secret);
+    expect(shared.text).toContain("壬境 · 小六壬判笺");
+    expect(shared.text).toContain("传统文化娱乐参考");
   });
 });

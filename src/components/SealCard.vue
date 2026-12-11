@@ -72,19 +72,21 @@ const headline = computed(() => {
         <p class="seal__label">
           三才脉络
         </p>
-        <p class="seal__lineage">
-          <template
+        <ol class="seal__lineage">
+          <li
             v-for="(stage, index) in judgement.stages"
             :key="stage.label"
+            class="seal__stage"
           >
-            <span class="seal__stage">{{ stage.label }} {{ stage.name }}（{{ stage.text }}）</span>
+            <span class="seal__stage-chip">{{ stage.label }} · {{ stage.name }}</span>
+            <span class="seal__stage-text">{{ stage.text }}</span>
             <span
               v-if="index < judgement.stages.length - 1"
               class="seal__arrow"
               aria-hidden="true"
-            > → </span>
-          </template>
-        </p>
+            />
+          </li>
+        </ol>
 
         <p class="seal__label">
           日加时合批
