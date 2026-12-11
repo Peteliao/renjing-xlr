@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "check:rulepack": "node scripts/check-rulepack.mjs",
     "gen:locale": "node scripts/gen-locale-map.mjs",
+    "shots": "node scripts/capture-screenshots.mjs",
     "smoke": "node scripts/smoke-playwright.mjs",
     "gen:icons": "node scripts/gen-icons.mjs"
   },

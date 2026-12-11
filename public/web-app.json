@@ -1,0 +1,26 @@
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "壬境 RenJing",
+  "alternateName": ["壬境 · 小六壬环境起课", "RenJing Xiao Liu Ren"],
+  "url": "https://peteliao.github.io/renjing-xlr/",
+  "description": "纯前端、零后端的小六壬起课 PWA，支持传统六神与九神九宫双体系、简繁双语与明暗主题，提供时间起课、环境熵报数与手动报数。",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Web",
+  "browserRequirements": "现代浏览器，需 Web Crypto 与 IndexedDB",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "CNY"
+  },
+  "inLanguage": ["zh-CN", "zh-TW"],
+  "featureList": [
+    "传统六神六宫（xiaoliu-v1 / xiaoliu-v1.1）",
+    "九神九宫八卦（jiushen-v1，9 宫 81 组合批）",
+    "简繁自动识别与顶栏手动切换",
+    "浅色 / 深色 / 自动主题切换",
+    "环境熵报数、时间起课与手动报数",
+    "IndexedDB 本地历史、JSON 导入导出、PWA 离线"
+  ]
+}

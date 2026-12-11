@@ -1,5 +1,6 @@
-:root {
-  color-scheme: light dark;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
   --ink: #232a27;
   --mute: #67716b;
   --line: #e3ddcf;
@@ -21,27 +22,26 @@
   --serif: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", STSong, SimSun, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e6ebe7;
-    --mute: #98a5a0;
-    --line: #2c3532;
-    --paper: #161d1b;
-    --paper-2: #111715;
-    --bg: #0e1312;
-    --acc: #78c2b4;
-    --accbg: #1a2b28;
-    --warn: #e0806f;
-    --warnbg: #2b1b17;
-    --seal: #e0806f;
-    --palm-skin: #222b29;
-    --palm-line: #8ca39d;
-    --palm-crease: #3f4c48;
-    --palm-joint: #38443f;
-    --palm-node: #161d1b;
-    --palm-node-line: #78c2b4;
-    --palm-node-text: #e6ebe7;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6ebe7;
+  --mute: #98a5a0;
+  --line: #2c3532;
+  --paper: #161d1b;
+  --paper-2: #111715;
+  --bg: #0e1312;
+  --acc: #78c2b4;
+  --accbg: #1a2b28;
+  --warn: #e0806f;
+  --warnbg: #2b1b17;
+  --seal: #e0806f;
+  --palm-skin: #222b29;
+  --palm-line: #8ca39d;
+  --palm-crease: #3f4c48;
+  --palm-joint: #38443f;
+  --palm-node: #161d1b;
+  --palm-node-line: #78c2b4;
+  --palm-node-text: #e6ebe7;
 }
 
 * {
@@ -184,6 +184,37 @@ body {
 .locale-switch__btn:focus-visible {
   outline: 2px solid var(--acc);
   outline-offset: 1px;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--mute);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  border-color: var(--acc);
+  background: var(--accbg);
+  color: var(--acc);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.theme-toggle__short {
+  display: none;
 }
 
 .help-open {
@@ -1922,6 +1953,19 @@ body {
   .locale-switch__btn {
     min-width: 1.8rem;
     padding-inline: 0.3rem;
+  }
+
+  .theme-toggle {
+    min-height: 2.5rem;
+    padding-inline: 0.45rem;
+  }
+
+  .theme-toggle__long {
+    display: none;
+  }
+
+  .theme-toggle__short {
+    display: inline;
   }
 
   .tabs__help .help-open__label {

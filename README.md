@@ -6,7 +6,9 @@
 > 
 > 当前为 **已核验正式版**：默认规则包为 `xiaoliu-v1.1`（`verified: true`，底稿见 `docs/rulepack-xiaoliu-v1.1.md`）；九神九宫 `jiushen-v1`（`verified: true`）已由项目所有者签字放行，可在起课页切换，底稿见 [《九神小六壬核验底稿》](docs/rulepack-jiushen-v1.md)；`xiaoliu-v1` 保留为只读历史兼容包。发布产物由 Vite `buildStart` 内的规则包闸门统一校验 `ALL_RULE_PACKS` 三个内置包，全部结构合法且已核验才生成。版本演进、传本异文与冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
 
-> **语言 / 語言**：简体中文（默认）｜[繁體中文](README_zh-TW.md)。页面自动识别浏览器语言（`zh-TW` / `zh-HK` / `zh-MO` → 繁體），也可点顶栏「简 / 繁」按钮一键切换；设置页另可选择自动、简体或繁體。切换只影响展示，历史记录与规则复算不受影响。
+> **说明文档语言 / Documentation language**：[简体中文 README](README.md) · [繁體中文 README](README_zh-TW.md)，两份说明互相链接，可随时切换查看。
+>
+> **页面语言**：默认自动识别浏览器（`zh-TW` / `zh-HK` / `zh-MO` → 繁體），也可点顶栏「简 / 繁」按钮一键切换；设置页另可选择自动、简体或繁體。切换只影响展示，历史记录与规则复算不受影响。主题同样支持自动跟随系统与顶栏「自动 / 浅色 / 深色」手动切换。
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -16,9 +18,21 @@
 
 ## 截图
 
+界面同时提供传统六神与九神九宫两套掌诀，顶栏可切简繁与明暗主题。
+
+**传统六神（默认）**
+
 | 桌面端（1440 × 1000）                       | 移动端（375 × 812 首屏）                     |
 | -------------------------------------- | ------------------------------------- |
-| ![壬境桌面端](docs/screenshots/desktop.png) | ![壬境移动端](docs/screenshots/mobile.png) |
+| ![壬境桌面端 · 传统六神](docs/screenshots/desktop.png) | ![壬境移动端 · 传统六神](docs/screenshots/mobile.png) |
+
+**九神九宫（jiushen-v1）**
+
+| 桌面端（手动 1·1·7 病符批封）                       | 移动端（九宫起课页）                     |
+| --------------------------------------------- | -------------------------------- |
+| ![壬境桌面端 · 九神九宫](docs/screenshots/jiushen-desktop.png) | ![壬境移动端 · 九神九宫](docs/screenshots/jiushen-mobile.png) |
+
+九神截图展示后天八卦九宫掌位、批封眉题「坤土 · 凶 · 坤宫 · 方位西南 · 象色黄」与 81 组日加时合批；手输 `1·1·7` 落病符，底款标注 `jiushen-v1`。完整口径与复算样例见 [九神核验底稿](docs/rulepack-jiushen-v1.md)。
 
 ## 这是什么
 
@@ -107,10 +121,11 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest 全量单测：26 个文件 / 218 项（含简繁识别、构建闸门与 SW 版本测试）
+npm test               # Vitest 全量单测：27 个文件 / 219 项（含简繁/主题切换、构建闸门与 SW 测试）
 npm run build          # 正式构建；buildStart 规则包闸门校验通过后放行
 npm run build:preview  # 预览构建；仅此显式环境变量可放行未核验规则包，产物不得发布
 npm run gen:locale     # 源文案变更后重新生成简繁映射表
+npm run shots          # 重新生成 README 四张展示截图（需先启动预览服务）
 ```
 
 对构建产物做严格 CSP 烟测（按 `dist/_headers` 下发安全响应头）：
@@ -161,9 +176,9 @@ src/
   ui/               手势路径、按压判定、简繁文案与展示逻辑
   components/       Vue 组件（掌诀、批封、历史、说明）
   styles/           全局样式与设计变量
-public/             manifest、图标、robots、sitemap、_headers
+public/             manifest、图标、robots、sitemap、_headers、web-app.json、llms.txt（SEO/GEO）
 rulepacks/          xiaoliu-v1.ts（只读历史包）、xiaoliu-v1.1.ts（默认）、jiushen-v1.ts（九神九宫）
-scripts/            规则包门禁、构建/SW 插件、图标生成、CSP 静态服务
+scripts/            规则包门禁、构建/SW 插件、简繁词表、截图生成、CSP 静态服务
 tests/              覆盖构建、熵、随机、日历、规则、存储、UI
 .github/workflows/  GitHub Pages 部署
 docs/screenshots/   README 截图

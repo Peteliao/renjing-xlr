@@ -24,6 +24,12 @@ import {
   t,
   type LocalePreference,
 } from "./ui/locale";
+import {
+  cycleTheme,
+  setThemePreference,
+  themePreference,
+  type ThemePreference,
+} from "./ui/theme";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
 
 const {
@@ -75,6 +81,17 @@ function setSystem(value: "six" | "nine"): void {
 const tab = ref<"divine" | "history" | "settings">("divine");
 const system = ref<"six" | "nine">(initialSystem());
 const selectedRules = computed(() => (system.value === "nine" ? RULE_JIUSHEN_V1 : DEFAULT_RULE_PACK));
+
+const themeText = computed(() => {
+  const labels: Record<ThemePreference, [string, string]> = {
+    auto: ["自动", "自"],
+    light: ["浅色", "浅"],
+    dark: ["深色", "深"],
+  };
+  const [long, short] = labels[themePreference.value];
+  return { long: t(long), short: t(short), title: t(`切换主题（当前：${long}）`) };
+});
+
 const mode = ref<DivineMode>("entropy");
 const dayBoundary = ref<DayBoundary>("00:00");
 const question = ref("");
@@ -224,6 +241,16 @@ onBeforeUnmount(() => {
             {{ t("繁") }}
           </button>
         </fieldset>
+        <button
+          class="theme-toggle"
+          type="button"
+          :aria-label="themeText.title"
+          :title="themeText.title"
+          @click="cycleTheme"
+        >
+          <span class="theme-toggle__long">{{ themeText.long }}</span>
+          <span class="theme-toggle__short">{{ themeText.short }}</span>
+        </button>
         <HelpDialog
           class="tabs__help"
           :label="t('说明')"
@@ -336,6 +363,24 @@ onBeforeUnmount(() => {
             </option>
             <option value="zh-TW">
               繁體中文
+            </option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">{{ t("界面主题") }}</span>
+          <select
+            class="field__input"
+            :value="themePreference"
+            @change="setThemePreference(($event.target as HTMLSelectElement).value as ThemePreference)"
+          >
+            <option value="auto">
+              {{ t("自动（跟随系统）") }}
+            </option>
+            <option value="light">
+              {{ t("浅色") }}
+            </option>
+            <option value="dark">
+              {{ t("深色") }}
             </option>
           </select>
         </label>

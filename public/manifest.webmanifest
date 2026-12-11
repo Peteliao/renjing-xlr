@@ -1,8 +1,10 @@
 {
-  "name": "壬境 · 小六壬环境起课",
+  "name": "壬境 · 六神 / 九神九宫环境起课",
   "short_name": "壬境",
-  "description": "壬境 · 小六壬环境起课",
+  "description": "纯前端小六壬起课 PWA：传统六神与九神九宫双体系，简繁双语与明暗主题，离线可用。",
   "lang": "zh-CN",
+  "dir": "ltr",
+  "categories": ["utilities", "lifestyle"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

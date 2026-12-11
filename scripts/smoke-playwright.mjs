@@ -141,6 +141,14 @@ try {
 
   await compareManualSystems(page);
 
+  const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.locator(".theme-toggle").click();
+  await page.locator(".theme-toggle").click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+  await page.locator(".theme-toggle").click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), initialTheme);
+  console.log("✓ 主题按钮可在自动/浅色/深色间切换并同步 data-theme");
+
   const twContext = await browser.newContext({ locale: "zh-TW" });
   try {
     const twPage = await twContext.newPage();
