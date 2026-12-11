@@ -115,6 +115,12 @@ describe("批封视图", () => {
     const view = sealJudgement(record)!;
 
     expect(view.headline).toBe("速喜 · 朱雀火 · 吉");
+    expect(view.direction).toBe("南");
+    expect(view.color).toBe("红");
+    expect(view.extras.lostItem).toBe(
+      "寻回速度偏快，多半就在亮处或常用动线上，问问同行或身边见过的人很快就有线索。",
+    );
+    expect(view.extras.weather).toContain("骤雨初歇");
     expect(view.stages.map((stage) => stage.label)).toEqual(["初境", "过程", "归宿"]);
     expect(view.stages.map((stage) => stage.name)).toEqual(["大安", "留连", "速喜"]);
     expect(view.stages[2].text).toContain("见好落袋");

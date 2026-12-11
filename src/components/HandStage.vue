@@ -31,6 +31,20 @@ const finalPalace = computed<number | null>(() =>
     <h2 class="panel__title">
       掐指
     </h2>
+    <div
+      class="stage__rounds"
+      aria-hidden="true"
+    >
+      <span
+        v-for="(label, roundIndex) in ['初', '中', '终']"
+        :key="label"
+        class="stage__round"
+        :class="{
+          'stage__round--on': current && current.round >= roundIndex,
+          'stage__round--now': current && current.round === roundIndex,
+        }"
+      >{{ label }}</span>
+    </div>
     <p class="panel__line">
       <template v-if="current">
         第 {{ current.round + 1 }} 数 {{ inputs[current.round] }} · 落宫 {{ PALACES[current.palace] }}

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DFC186" />
+      <stop offset="50%" stop-color="#C59B56" />
+      <stop offset="100%" stop-color="#9E7738" />
+    </linearGradient>
+    
+    <linearGradient id="greenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#225B4E" />
+      <stop offset="100%" stop-color="#143D34" />
+    </linearGradient>
+    
+    <clipPath id="innerCircle">
+      <circle cx="120" cy="120" r="64" />
+    </clipPath>
+  </defs>
+
+  
+  <circle cx="120" cy="120" r="106" fill="none" stroke="#1B4D42" stroke-width="0.8" stroke-dasharray="3 4" opacity="0.35" />
+
+  
+  <polygon points="120,24 203.1,72 203.1,168 120,216 36.9,168 36.9,72" fill="none" stroke="#C59B56" stroke-width="1.2" opacity="0.65" />
+  <polygon points="120,32 196.2,76 196.2,164 120,208 43.8,164 43.8,76" fill="none" stroke="#1B4D42" stroke-width="0.9" opacity="0.4" />
+
+  
+  
+  <circle cx="120" cy="24" r="5" fill="#F6F3EB" stroke="#C59B56" stroke-width="2" />
+  <circle cx="120" cy="24" r="1.8" fill="#1B4D42" />
+  
+  <circle cx="203.1" cy="72" r="5" fill="#F6F3EB" stroke="#B84A39" stroke-width="2" />
+  <circle cx="203.1" cy="72" r="1.8" fill="#B84A39" />
+  
+  <circle cx="203.1" cy="168" r="5" fill="#F6F3EB" stroke="#1B4D42" stroke-width="2" />
+  <circle cx="203.1" cy="168" r="1.8" fill="#C59B56" />
+  
+  <circle cx="120" cy="216" r="5" fill="#F6F3EB" stroke="#1B4D42" stroke-width="2" />
+  <circle cx="120" cy="216" r="1.8" fill="#1B4D42" />
+  
+  <circle cx="36.9" cy="168" r="5" fill="#F6F3EB" stroke="#C59B56" stroke-width="2" />
+  <circle cx="36.9" cy="168" r="1.8" fill="#1B4D42" />
+  
+  <circle cx="36.9" cy="72" r="5" fill="#F6F3EB" stroke="#1B4D42" stroke-width="2" />
+  <circle cx="36.9" cy="72" r="1.8" fill="#C59B56" />
+
+  
+  <circle cx="120" cy="120" r="68" fill="url(#greenGrad)" stroke="url(#goldGrad)" stroke-width="2.5" />
+  <circle cx="120" cy="120" r="63" fill="none" stroke="#DFC186" stroke-width="0.7" opacity="0.5" />
+
+  
+  <g clip-path="url(#innerCircle)" opacity="0.22" stroke="#DFC186" fill="none" stroke-width="1.2">
+    <path d="M 48,154 Q 84,142 120,154 T 192,154" />
+    <path d="M 48,163 Q 84,151 120,163 T 192,163" />
+    <path d="M 48,172 Q 84,160 120,172 T 192,172" />
+  </g>
+
+  
+  <polygon points="120,59 117,64 123,64" fill="#DFC186" opacity="0.8" />
+  <polygon points="120,181 117,176 123,176" fill="#DFC186" opacity="0.8" />
+  <polygon points="59,120 64,117 64,123" fill="#DFC186" opacity="0.8" />
+  <polygon points="181,120 176,117 176,123" fill="#DFC186" opacity="0.8" />
+
+  
+  <g fill="url(#goldGrad)">
+    
+    <path d="M 146,84 C 132,87 108,90 92,91 C 90,91 90,93 92,93.5 C 108,94 134,92 149,89.5 C 152,89 151,83 146,84 Z" />
+    
+    <path d="M 81,117 C 105,115.5 135,115.5 159,117 C 162,117.2 162,121.5 159,121.8 C 135,121 105,121 81,121.8 C 78,121.5 78,117.2 81,117 Z" />
+    
+    <path d="M 117.2,89 L 122.8,89 L 122.3,150 L 117.7,150 Z" />
+    
+    <path d="M 92,148.5 C 110,147.5 130,147.5 148,148.5 C 150.5,148.7 150.5,152.5 148,152.7 C 130,152 110,152 92,152.7 C 89.5,152.5 89.5,148.7 92,148.5 Z" />
+  </g>
+
+  
+  <polygon points="120,115.5 123.5,119 120,122.5 116.5,119" fill="#F6F3EB" />
+</svg>

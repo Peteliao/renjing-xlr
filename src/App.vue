@@ -3,12 +3,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import CalmPanel from "./components/CalmPanel.vue";
 import CollectStage from "./components/CollectStage.vue";
 import HandStage from "./components/HandStage.vue";
+import HelpDialog from "./components/HelpDialog.vue";
 import HistoryPanel from "./components/HistoryPanel.vue";
 import ResultPanel from "./components/ResultPanel.vue";
+import SealCard from "./components/SealCard.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
 import { shichenOf } from "./core/calendar/shichen";
 import { RULE_XIAOLIU_V1 } from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
+import { sealJudgement } from "./ui/present";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
 
 const {
@@ -29,11 +32,13 @@ const {
   start,
   cancel,
   skipAnimation,
+  reset,
   removeRecord,
   exportRecords,
   importRecords,
 } = useDivination();
 
+const brandMark = `${import.meta.env.BASE_URL}标徽.svg`;
 const tab = ref<"divine" | "history">("divine");
 const mode = ref<DivineMode>("entropy");
 const dayBoundary = ref<DayBoundary>("00:00");
@@ -50,6 +55,17 @@ const lunar = computed(() => {
 });
 
 const fingerInputs = computed<[number, number, number]>(() => record.value?.inputs ?? [1, 1, 1]);
+const stageSeal = computed(() => (record.value ? sealJudgement(record.value) : undefined));
+
+function restart(): void {
+  reset();
+  window.scrollTo({ top: 0, behavior: reducedMotion.value ? "auto" : "smooth" });
+}
+
+function restartFromHistory(): void {
+  tab.value = "divine";
+  restart();
+}
 
 function submit(): void {
   void start(
@@ -89,37 +105,49 @@ onBeforeUnmount(() => {
 <template>
   <main class="app">
     <header class="app__head">
-      <h1 class="app__title">
-        小六壬
-      </h1>
-      <p class="app__sub">
-        环境熵起课
-      </p>
+      <img
+        class="app__mark"
+        :src="brandMark"
+        alt=""
+        width="240"
+        height="240"
+      >
+      <div class="app__brand">
+        <h1 class="app__title">
+          壬境
+        </h1>
+        <p class="app__sub">
+          · 小六壬环境起课
+        </p>
+      </div>
     </header>
 
-    <nav
-      class="tabs"
-      aria-label="视图切换"
-    >
-      <button
-        class="tabs__btn"
-        :class="{ 'tabs__btn--on': tab === 'divine' }"
-        type="button"
-        :aria-pressed="tab === 'divine'"
-        @click="tab = 'divine'"
+    <div class="topbar">
+      <nav
+        class="tabs"
+        aria-label="视图切换"
       >
-        起课
-      </button>
-      <button
-        class="tabs__btn"
-        :class="{ 'tabs__btn--on': tab === 'history' }"
-        type="button"
-        :aria-pressed="tab === 'history'"
-        @click="tab = 'history'"
-      >
-        历史（{{ history.length }}）
-      </button>
-    </nav>
+        <button
+          class="tabs__btn"
+          :class="{ 'tabs__btn--on': tab === 'divine' }"
+          type="button"
+          :aria-pressed="tab === 'divine'"
+          @click="tab = 'divine'"
+        >
+          起课
+        </button>
+        <button
+          class="tabs__btn"
+          :class="{ 'tabs__btn--on': tab === 'history' }"
+          type="button"
+          :aria-pressed="tab === 'history'"
+          @click="tab = 'history'"
+        >
+          历史（{{ history.length }}）
+        </button>
+      </nav>
+      <HelpDialog />
+    </div>
 
     <p
       class="live"
@@ -138,7 +166,7 @@ onBeforeUnmount(() => {
 
     <template v-if="tab === 'divine'">
       <CalmPanel
-        v-if="phase === 'idle' || phase === 'done'"
+        v-if="phase === 'idle'"
         :lunar="lunar"
         :day-boundary="dayBoundary"
         :mode="mode"
@@ -161,16 +189,25 @@ onBeforeUnmount(() => {
         @skip="skipAnimation"
         @cancel="cancel"
       />
-      <HandStage
-        v-else
-        :steps="steps"
-        :index="stepIndex"
-        :inputs="fingerInputs"
-        @skip="skipAnimation"
-      />
-
       <div
-        v-if="phase === 'done' && record"
+        v-else-if="phase === 'finger'"
+        class="workbench"
+      >
+        <HandStage
+          :steps="steps"
+          :index="stepIndex"
+          :inputs="fingerInputs"
+          @skip="skipAnimation"
+        />
+        <SealCard
+          v-if="record && stageSeal"
+          :record="record"
+          :judgement="stageSeal"
+          locked
+        />
+      </div>
+      <div
+        v-else-if="record"
         ref="resultRef"
         class="result-wrap"
         tabindex="-1"
@@ -180,6 +217,7 @@ onBeforeUnmount(() => {
           :saved="saved"
           :save-error="saveError"
           :start-open="skipped || reducedMotion"
+          @restart="restart"
         />
       </div>
     </template>
@@ -201,6 +239,7 @@ onBeforeUnmount(() => {
         <ResultPanel
           :record="selected"
           start-open
+          @restart="restartFromHistory"
         />
       </div>
     </template>
@@ -213,7 +252,7 @@ onBeforeUnmount(() => {
         v-if="!RULE_XIAOLIU_V1.verified"
         class="app__warn"
       >
-        规则包未核验
+        规则包未核验 · 详见「起课说明」
       </p>
     </footer>
   </main>

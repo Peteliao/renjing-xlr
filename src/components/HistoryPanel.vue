@@ -89,9 +89,9 @@ async function onFile(event: Event): Promise<void> {
     </p>
     <p
       v-if="records.length === 0"
-      class="panel__line"
+      class="history__empty"
     >
-      暂无记录
+      暂无记录。每次起课会自动保存到本机，也可导入此前导出的 JSON。
     </p>
 
     <ul
@@ -161,6 +161,10 @@ async function onFile(event: Event): Promise<void> {
         >
       </label>
     </div>
+
+    <p class="history__note">
+      记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。
+    </p>
 
     <p
       v-if="importError"

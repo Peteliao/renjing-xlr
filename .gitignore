@@ -1,3 +1,18 @@
 node_modules/
 dist/
 .scratch/
+
+# 第三方/内部参考文件：不进入公开仓库
+*.pdf
+*.PDF
+*.doc
+*.DOC
+*.docx
+*.DOCX
+*.ppt
+*.PPT
+*.pptx
+*.PPTX
+xiaoliuren_environment_entropy_plan_v2_3.html
+souzhang.webp
+手掌矢量图.svg

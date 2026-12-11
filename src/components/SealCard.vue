@@ -1,38 +1,30 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
-import { PALACES } from "../core/divination/palaces";
 import type { DivinationRecord } from "../types/domain";
-import {
-  entropySummary,
-  lunarText,
-  modeLabel,
-  wallClock,
-  type SealJudgement,
-} from "../ui/present";
+import { lunarText, type SealJudgement } from "../ui/present";
 
 const props = defineProps<{
   record: DivinationRecord;
   judgement: SealJudgement;
   /** 跳过动画、减少动效或历史回看时直接展开 */
   startOpen?: boolean;
+  /** 掌诀尚未落定：印章保持「待启」，暂不可展笺 */
+  locked?: boolean;
 }>();
 
-const open = ref(props.startOpen === true);
+const open = ref(props.startOpen === true && props.locked !== true);
 const bodyId = useId();
-
-const clock = computed(() => wallClock(props.record));
-const summary = computed(() => (props.record.entropy ? entropySummary(props.record.entropy) : ""));
-const timeCompare = computed(() => {
-  if (props.record.mode === "time") return "本次即时间起课";
-  const palaces = props.record.timePalaces;
-  return palaces ? palaces.map((index) => PALACES[index]).join(" → ") : "—";
+const headline = computed(() => {
+  const [name, ...rest] = props.judgement.headline.split(" · ");
+  return { name, meta: rest.join(" · ") };
 });
+
 </script>
 
 <template>
   <section
     class="seal"
-    :class="{ 'seal--open': open }"
+    :class="{ 'seal--open': open, 'seal--locked': locked }"
   >
     <header class="seal__head">
       <div>
@@ -40,7 +32,12 @@ const timeCompare = computed(() => {
           壬境判笺
         </p>
         <p class="seal__headline">
-          {{ judgement.headline }}
+          {{ headline.name }}
+        </p>
+        <p class="seal__meta">
+          <span class="seal__meta-part">{{ headline.meta }}</span>
+          <span class="seal__meta-part">方位{{ judgement.direction }}</span>
+          <span class="seal__meta-part">象色{{ judgement.color }}</span>
         </p>
       </div>
       <span
@@ -53,7 +50,7 @@ const timeCompare = computed(() => {
       v-if="!open"
       class="seal__teaser"
     >
-      批语已封缄，展笺可见三才脉络与日加时合批。
+      {{ locked ? "掌诀推演中，落定出封后可展笺。" : "批语已封缄，展笺可见三才脉络与日加时合批。" }}
     </p>
 
     <button
@@ -61,9 +58,10 @@ const timeCompare = computed(() => {
       type="button"
       :aria-expanded="open"
       :aria-controls="bodyId"
+      :disabled="locked"
       @click="open = !open"
     >
-      {{ open ? "收笺归封" : "展笺见批" }}
+      {{ locked ? "推演中" : open ? "收笺归封" : "展笺见批" }}
     </button>
 
     <div
@@ -119,17 +117,27 @@ const timeCompare = computed(() => {
           </li>
         </ul>
 
+        <details class="seal__extras">
+          <summary class="seal__extras-summary">
+            趣味附参 · 寻物与气象意象
+          </summary>
+          <dl class="seal__extras-list">
+            <div class="seal__extra">
+              <dt>寻物</dt>
+              <dd>{{ judgement.extras.lostItem }}</dd>
+            </div>
+            <div class="seal__extra">
+              <dt>气象</dt>
+              <dd>{{ judgement.extras.weather }}</dd>
+            </div>
+          </dl>
+          <p class="seal__extras-note">
+            传统意象趣味对照，出行请以实际气象预报为准
+          </p>
+        </details>
+
         <footer class="seal__foot">
-          <p>{{ lunarText(record.lunar) }} · 换日口径 {{ record.dayBoundary }}</p>
-          <p>入宫三数 {{ record.inputs.join(" · ") }} · {{ modeLabel(record) }}</p>
-          <p>时间起课对照 {{ timeCompare }}</p>
-          <p>
-            起课时刻 {{ clock.text }}（{{ record.timezone }}）
-            <span v-if="clock.degraded">· 时区标识无法解析，已按 UTC 显示</span>
-          </p>
-          <p v-if="record.entropy">
-            采集摘要：{{ summary }}
-          </p>
+          <p>{{ lunarText(record.lunar) }} · {{ record.dayBoundary }} 换日 · 三数 {{ record.inputs.join(" · ") }}</p>
           <p>规则版本 {{ record.ruleId }} · 传统文化娱乐参考，不构成医疗、投资、法律等决策依据</p>
         </footer>
       </div>

@@ -16,8 +16,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "大安",
       element: "木",
       auspice: "吉",
+      direction: "东",
+      color: "青",
       deity: "青龙",
       summary: "根基稳固，气象平和。此时宜静守本分、梳理已有脉络，急于求变反而不如以静制动来得安妥。",
+      extras: {
+        lostItem: "多在常待的室内、桌面或随身包袋近处，静心回想最后摆放位置，往往并未走远。",
+        weather: "传统歌诀多喻天朗气清、微风拂柳之象，适合外出透气的晴和天气。",
+      },
       stageHints: {
         start: "起势平顺，底子扎实，少有额外波折。",
         process: "节奏平稳推进，适合按部就班打磨细节。",
@@ -36,8 +42,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "留连",
       element: "水",
       auspice: "平",
+      direction: "北",
+      color: "黑",
       deity: "玄武",
       summary: "事态处于盘桓与等待之中，信息尚不明朗。此时并非全无转机，只是火候未到，强推易生纠缠，以缓待清为宜。",
+      extras: {
+        lostItem: "可能夹在杂物、角落或被人顺手挪动，一时不易立刻翻出，换个时间再细找一遍更有希望。",
+        weather: "传统歌诀多喻细雨绵绵、云气徘徊之象，出门随手带把折叠伞更安心。",
+      },
       stageHints: {
         start: "开头多有观望或延宕，头绪略显分散。",
         process: "推进途中易遇反复或沟通阻滞，需要多些耐心。",
@@ -56,8 +68,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "速喜",
       element: "火",
       auspice: "吉",
+      direction: "南",
+      color: "红",
       deity: "朱雀",
       summary: "阴云拨开，气机明快畅达。消息传得快、节点推得动，遇到合适的机会应趁势干脆落实，切忌犹豫错过窗口。",
+      extras: {
+        lostItem: "寻回速度偏快，多半就在亮处或常用动线上，问问同行或身边见过的人很快就有线索。",
+        weather: "传统歌诀多喻骤雨初歇、天光放晴偶见虹霓之象，天气转换往往较快。",
+      },
       stageHints: {
         start: "起步明快清晰，很快就能看清方向与突破口。",
         process: "进展迅速，信息反馈及时，事态加速明朗。",
@@ -76,8 +94,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "赤口",
       element: "金",
       auspice: "凶",
+      direction: "西",
+      color: "白",
       deity: "白虎",
       summary: "锋芒外露而易起摩擦，最忌口舌争胜与意气行事。此刻越想强行争辩，越容易把小分歧闹成大耗损，退半步留余地才是上策。",
+      extras: {
+        lostItem: "容易因匆忙遗落在外、包袋夹层或被误收他处，发现后尽快沿原路回找与联系场所方。",
+        weather: "传统歌诀多喻寒风凛冽或阵性雷雨降温之象，外出多留意添衣与路面安全。",
+      },
       stageHints: {
         start: "起初便带几分火药味或紧迫感，容易因言语生隙。",
         process: "中间协调摩擦较多，条款、分工或表态易惹争议。",
@@ -96,8 +120,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "小吉",
       element: "水",
       auspice: "小吉",
+      direction: "北",
+      color: "黑",
       deity: "六合",
       summary: "温和顺水，贵在人和与协作。虽非轰轰烈烈的剧变，却胜在助力渐聚、渠道畅通，一步一寸皆有实在收获。",
+      extras: {
+        lostItem: "多半仍在熟悉环境、家中或熟人代收处，跟亲友打声招呼问一句往往顺手找回。",
+        weather: "传统歌诀多喻云隙微光、星月稀疏的温和阴晴天，体感偏平缓。",
+      },
       stageHints: {
         start: "开局氛围融洽，容易遇到愿意搭把手的人或恰当契机。",
         process: "各方配合渐入佳境，分歧能在温和商量中慢慢消解。",
@@ -116,8 +146,14 @@ export const XIAOLIU_V1: RulePack = {
       name: "空亡",
       element: "土",
       auspice: "凶",
+      direction: "中",
+      color: "黄",
       deity: "勾陈",
       summary: "虚浮难实，原本指望的路径容易临时落空或生出变数。此时不宜再往无底洞里追加投入，及时止损、抽身复盘比硬撑更有价值。",
+      extras: {
+        lostItem: "线索相对模糊、可能已脱离当前视线或不易原样取回，寻一遍无果建议尽早做挂失或备选方案。",
+        weather: "传统歌诀多喻浓雾漫漫、厚云久阴之象，早晚出行留意能见度变化。",
+      },
       stageHints: {
         start: "起步方向不够明晰，条件尚不充分，带着几分不确定。",
         process: "推进途中易遇计划变更、人员缺位或承诺打折。",

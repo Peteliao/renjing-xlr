@@ -3,12 +3,17 @@ import { PALACES } from "../../src/core/divination/palaces";
 import {
   assertRulePack,
   checkRulePack,
+  COLOR_TYPES,
   DEFAULT_RULE_ID,
+  DIRECTIONS,
+  ELEMENT_AXES,
   expectedElementRelation,
   findRulePack,
   RULE_PACKS,
   RULE_XIAOLIU_V1,
   type Auspice,
+  type ColorType,
+  type Direction,
   type ElementType,
   type PairJudgement,
   type PalaceSpec,
@@ -139,6 +144,56 @@ describe("checkRulePack 批封与五维校验", () => {
       RULE_XIAOLIU_V1.pairs.map((pair, index) => (index === 0 ? { ...pair, verdict: "  " } : pair)),
     );
     expect(checkRulePack(blank).join(";")).toContain("pairs[0].verdict 为空");
+  });
+
+  it("六宫方位象色与五行固定对应", () => {
+    expect(DIRECTIONS).toEqual(["东", "北", "南", "西", "中"]);
+    expect(COLOR_TYPES).toEqual(["青", "黑", "红", "白", "黄"]);
+    expect(ELEMENT_AXES.金).toEqual({ direction: "西", color: "白" });
+    expect(RULE_XIAOLIU_V1.palaces.map((palace) => `${palace.direction}${palace.color}`)).toEqual([
+      "东青",
+      "北黑",
+      "南红",
+      "西白",
+      "北黑",
+      "中黄",
+    ]);
+  });
+
+  it("方位或象色与五行不符时逐宫报错", () => {
+    const direction = checkRulePack(withPalace(0, { direction: "北" })).join(";");
+    expect(direction).toContain("palaces[0].direction 应与木相配为「东」");
+    expect(direction).toContain("实际为「北」");
+
+    const color = checkRulePack(withPalace(3, { color: "青" })).join(";");
+    expect(color).toContain("palaces[3].color 应与金相配为「白」");
+    expect(color).toContain("实际为「青」");
+  });
+
+  it("方位与象色取值受白名单限制", () => {
+    expect(checkRulePack(withPalace(2, { direction: "东南" as Direction })).join(";")).toContain(
+      "palaces[2].direction 必须为东/北/南/西/中之一",
+    );
+    expect(checkRulePack(withPalace(2, { color: "紫" as ColorType })).join(";")).toContain(
+      "palaces[2].color 必须为青/黑/红/白/黄之一",
+    );
+  });
+
+  it("趣味附参缺失或字段留空都会报错", () => {
+    const blank = checkRulePack(
+      withPalace(1, { extras: { lostItem: " ", weather: "天气" } }),
+    ).join(";");
+    expect(blank).toContain("palaces[1].extras.lostItem 为空");
+
+    const blankWeather = checkRulePack(
+      withPalace(4, { extras: { lostItem: "寻物", weather: "" } }),
+    ).join(";");
+    expect(blankWeather).toContain("palaces[4].extras.weather 为空");
+
+    const missing = checkRulePack(
+      withPalace(5, { extras: undefined as unknown as PalaceSpec["extras"] }),
+    ).join(";");
+    expect(missing).toContain("palaces[5].extras 缺失");
   });
 
   it("五行生克按宫位自动交叉核验", () => {

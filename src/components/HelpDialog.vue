@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { ref } from "vue";
+
+const dialog = ref<HTMLDialogElement | null>(null);
+const trigger = ref<HTMLButtonElement | null>(null);
+
+function openDialog(): void {
+  if (!dialog.value || dialog.value.open) return;
+  dialog.value.showModal();
+}
+
+function closeDialog(): void {
+  dialog.value?.close();
+}
+
+function restoreFocus(): void {
+  trigger.value?.focus();
+}
+
+function onDialogClick(event: MouseEvent): void {
+  if (event.target === dialog.value) dialog.value?.close();
+}
+</script>
+
+<template>
+  <button
+    ref="trigger"
+    class="help-open"
+    type="button"
+    aria-haspopup="dialog"
+    @click="openDialog"
+  >
+    <span
+      class="help-open__mark"
+      aria-hidden="true"
+    >?</span>
+    起课说明
+  </button>
+
+  <dialog
+    ref="dialog"
+    class="help"
+    aria-labelledby="help-title"
+    @click="onDialogClick"
+    @close="restoreFocus"
+  >
+    <div class="help__sheet">
+      <header class="help__head">
+        <h2
+          id="help-title"
+          class="help__title"
+        >
+          掌诀与起课说明
+        </h2>
+        <button
+          class="help__close"
+          type="button"
+          aria-label="关闭起课说明"
+          @click="closeDialog"
+        >
+          关闭
+        </button>
+      </header>
+
+      <section
+        class="help__steps"
+        aria-labelledby="help-steps-title"
+      >
+        <h3 id="help-steps-title">
+          怎么用
+        </h3>
+        <ol>
+          <li>选起课方式：报数、时间或手动。</li>
+          <li>可填写「所问之事」，默认不存入记录。</li>
+          <li>按住掌心至起课，或直接点「起课」。</li>
+          <li>展开批封看三宫与五维，结果会自动存到本机，可在「历史」回看与导出。</li>
+        </ol>
+      </section>
+
+      <div class="help__cards">
+        <article class="help__card">
+          <h3>为何报数起课</h3>
+          <p>
+            传统时间起课以时辰为限，同一时辰内所得固定。旧时掌诀本有「变通取数」之说，任取三数皆可成课。本系统保留可复现的时间起课，同时以 CSPRNG 结合触摸、指针与时序采样，让起课的一刻真正参与进来。同一时刻、不同心境，也可以得到不同的一课。
+          </p>
+        </article>
+
+        <article class="help__card">
+          <h3>左手六宫</h3>
+          <p>
+            左手掌心向内，从食指根部起顺时针：大安（食指根）→ 留连（食指尖）→ 速喜（中指尖）→ 赤口（无名指尖）→ 小吉（无名指根）→ 空亡（中指根）。三数依次接力，每一段的起点计入第一位。
+          </p>
+        </article>
+
+        <article class="help__card">
+          <h3>三宫之意</h3>
+          <p>
+            三数落定，依次对应初境、过程与归宿。参看过程与归宿的五行为生克，再合日宫与时宫的配对，便成这一课的批语。所载皆为传统文化意象，仅供娱乐与自省；不作吉凶保证，也不涉医疗、投资与法律判断。
+          </p>
+        </article>
+      </div>
+
+      <details class="help__faq">
+        <summary class="help__faq-summary">
+          规则包未核验是什么意思
+        </summary>
+        <p>
+          当前规则文案仍在校订：起课、落宫与保存都可正常使用，但不作为正式发布或决策依据。页脚黄字提示即来自这里。
+        </p>
+      </details>
+
+      <p class="help__note">
+        传统文化体验参考，起课结果不构成任何决策依据。
+      </p>
+    </div>
+  </dialog>
+</template>

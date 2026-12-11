@@ -3,7 +3,10 @@ import { PALACES } from "../core/divination/palaces";
 import {
   DIMENSION_KEYS,
   findRulePack,
+  type ColorType,
   type DimensionKey,
+  type Direction,
+  type PalaceExtras,
 } from "../core/divination/rules";
 import type { DivinationRecord, LunarSnapshot } from "../types/domain";
 
@@ -76,6 +79,10 @@ export interface SealDimension {
 export interface SealJudgement {
   /** 主落宫 · 六神五行 · 吉凶 */
   headline: string;
+  direction: Direction;
+  color: ColorType;
+  /** 归宿宫的传统意象趣味附参 */
+  extras: PalaceExtras;
   stages: SealStage[];
   /** 五行生克 · 动态关系 */
   relation: string;
@@ -100,6 +107,9 @@ export function sealJudgement(record: DivinationRecord): SealJudgement | undefin
 
   return {
     headline: `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
+    direction: main.direction,
+    color: main.color,
+    extras: main.extras,
     stages: [
       { label: "初境", name: first.name, text: first.stageHints.start },
       { label: "过程", name: process.name, text: process.stageHints.process },

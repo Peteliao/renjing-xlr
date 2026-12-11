@@ -7,6 +7,23 @@ export const ELEMENT_TYPES: readonly ElementType[] = ["木", "水", "火", "金"
 export type Auspice = "吉" | "平" | "小吉" | "凶";
 export const AUSPICES: readonly Auspice[] = ["吉", "平", "小吉", "凶"];
 
+export type Direction = "东" | "北" | "南" | "西" | "中";
+export const DIRECTIONS: readonly Direction[] = ["东", "北", "南", "西", "中"];
+
+export type ColorType = "青" | "黑" | "红" | "白" | "黄";
+export const COLOR_TYPES: readonly ColorType[] = ["青", "黑", "红", "白", "黄"];
+
+/** 五官取象：五行对应的方位与象色，规则包录入后自动交叉核验。 */
+export const ELEMENT_AXES: Readonly<
+  Record<ElementType, { readonly direction: Direction; readonly color: ColorType }>
+> = {
+  木: { direction: "东", color: "青" },
+  水: { direction: "北", color: "黑" },
+  火: { direction: "南", color: "红" },
+  金: { direction: "西", color: "白" },
+  土: { direction: "中", color: "黄" },
+};
+
 export const DIMENSION_KEYS = ["career", "wealth", "relationship", "travel", "wellbeing"] as const;
 export type DimensionKey = (typeof DIMENSION_KEYS)[number];
 
@@ -19,6 +36,12 @@ export interface StageHints {
   readonly outcome: string;
 }
 
+/** 传统意象趣味附参，仅作内容展示，不参与推演。 */
+export interface PalaceExtras {
+  readonly lostItem: string;
+  readonly weather: string;
+}
+
 export interface PalaceSpec {
   /** 必须等于所在下标 */
   readonly index: PalaceIndex;
@@ -26,6 +49,11 @@ export interface PalaceSpec {
   readonly name: string;
   readonly element: ElementType;
   readonly auspice: Auspice;
+  /** 必须与 element 对应：木东、水北、火南、金西、土中 */
+  readonly direction: Direction;
+  /** 必须与 element 对应：木青、水黑、火红、金白、土黄 */
+  readonly color: ColorType;
+  readonly extras: PalaceExtras;
   /** 六神 */
   readonly deity: string;
   /** 自撰单宫总断 */
@@ -93,6 +121,7 @@ export function findRulePack(id: string): RulePack | undefined {
 
 const STAGE_KEYS = ["start", "process", "outcome"] as const;
 const PAIR_TEXT_KEYS = ["elementRelation", "dynamicHint", "verdict"] as const;
+const EXTRAS_KEYS = ["lostItem", "weather"] as const;
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -100,6 +129,14 @@ function nonEmpty(value: unknown): value is string {
 
 function isElement(value: unknown): value is ElementType {
   return ELEMENT_TYPES.includes(value as ElementType);
+}
+
+function isDirection(value: unknown): value is Direction {
+  return DIRECTIONS.includes(value as Direction);
+}
+
+function isColorType(value: unknown): value is ColorType {
+  return COLOR_TYPES.includes(value as ColorType);
 }
 
 function checkPairs(pack: RulePack, issues: string[]): void {
@@ -186,11 +223,42 @@ export function checkRulePack(pack: RulePack): string[] {
     if (!isElement(spec?.element)) {
       issues.push(`palaces[${position}].element 不是有效五行：${String(spec?.element)}`);
     }
+    if (!isDirection(spec?.direction)) {
+      issues.push(
+        `palaces[${position}].direction 必须为东/北/南/西/中之一：${String(spec?.direction)}`,
+      );
+    }
+    if (!isColorType(spec?.color)) {
+      issues.push(`palaces[${position}].color 必须为青/黑/红/白/黄之一：${String(spec?.color)}`);
+    }
+    if (isElement(spec?.element)) {
+      const axis = ELEMENT_AXES[spec.element];
+      if (isDirection(spec?.direction) && spec.direction !== axis.direction) {
+        issues.push(
+          `palaces[${position}].direction 应与${spec.element}相配为「${axis.direction}」，实际为「${spec.direction}」`,
+        );
+      }
+      if (isColorType(spec?.color) && spec.color !== axis.color) {
+        issues.push(
+          `palaces[${position}].color 应与${spec.element}相配为「${axis.color}」，实际为「${spec.color}」`,
+        );
+      }
+    }
     if (!AUSPICES.includes(spec?.auspice)) {
       issues.push(`palaces[${position}].auspice 不是有效吉凶：${String(spec?.auspice)}`);
     }
     if (!nonEmpty(spec?.deity)) issues.push(`palaces[${position}].deity 为空`);
     if (!nonEmpty(spec?.summary)) issues.push(`palaces[${position}].summary 为空`);
+    const extras: unknown = spec?.extras;
+    if (extras === null || typeof extras !== "object" || Array.isArray(extras)) {
+      issues.push(`palaces[${position}].extras 缺失`);
+    } else {
+      for (const key of EXTRAS_KEYS) {
+        if (!nonEmpty((extras as PalaceExtras)[key])) {
+          issues.push(`palaces[${position}].extras.${key} 为空`);
+        }
+      }
+    }
     for (const key of STAGE_KEYS) {
       if (!nonEmpty(spec?.stageHints?.[key])) issues.push(`palaces[${position}].stageHints.${key} 为空`);
     }

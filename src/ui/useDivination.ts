@@ -160,6 +160,20 @@ export function useDivination() {
     if (phase.value === "finger") finish();
   }
 
+  /** 再起一课：仅清理界面态，不动历史记录。 */
+  function reset(): void {
+    if (running.value) return;
+    stopFinger();
+    phase.value = "idle";
+    record.value = undefined;
+    steps.value = [];
+    stepIndex.value = 0;
+    skipped.value = false;
+    saveError.value = undefined;
+    error.value = undefined;
+    message.value = "";
+  }
+
   async function refreshHistory(): Promise<void> {
     try {
       history.value = await store.list();
@@ -230,6 +244,7 @@ export function useDivination() {
     start,
     cancel,
     skipAnimation,
+    reset,
     refreshHistory,
     removeRecord,
     exportRecords,
