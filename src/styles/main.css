@@ -555,6 +555,18 @@ body {
   font-size: 0.8125rem;
 }
 
+.settings__boundary-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+  color: var(--mute);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.settings__boundary-list li + li {
+  margin-top: 0.2rem;
+}
+
 .calm__numbers {
   order: 2;
 }

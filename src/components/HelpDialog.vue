@@ -130,6 +130,18 @@ function onDialogClick(event: MouseEvent): void {
 
       <details class="help__faq">
         <summary class="help__faq-summary">
+          {{ t("换日口径怎么选") }}
+        </summary>
+        <p>
+          {{ t("换日口径只决定晚上 23:00 到 24:00 这一段算哪一天：00:00 口径过了午夜才换日，23:00 口径一到晚上 11 点进入子时就换到次日。") }}
+        </p>
+        <p>
+          {{ t("例：12 月 11 日 23:30 起课，00:00 口径仍算 11 日，23:00 口径算 12 日；两种口径的时辰都是子时。切换只影响新起课与时间起课对照，不改变已保存记录。") }}
+        </p>
+      </details>
+
+      <details class="help__faq">
+        <summary class="help__faq-summary">
           {{ t("规则包未核验是什么意思") }}
         </summary>
         <p>

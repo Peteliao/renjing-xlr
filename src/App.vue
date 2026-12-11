@@ -399,9 +399,22 @@ onBeforeUnmount(() => {
             </option>
           </select>
         </label>
-        <p class="panel__hint calm__setting-hint">
-          {{ t("影响农历日期与时间起课，不影响已保存记录。") }}
-        </p>
+        <div class="settings__boundary">
+          <p class="panel__hint calm__setting-hint">
+            {{ t("换日口径只决定晚上 23:00 到 24:00 这一段算哪一天：") }}
+          </p>
+          <ul class="settings__boundary-list">
+            <li>
+              {{ t("00:00 午夜换日：过了午夜 12 点才算次日；23:00–23:59 仍算当天，适合按日历日期习惯。") }}
+            </li>
+            <li>
+              {{ t("23:00 子初换日：一到晚上 11 点进入子时就换到次日，传统时辰排法常用。") }}
+            </li>
+          </ul>
+          <p class="panel__hint calm__setting-hint">
+            {{ t("例：12 月 11 日 23:30 起课，00:00 口径仍算 11 日；23:00 口径算 12 日。两种口径的时辰都是子时。该设置只影响新起课与时间起课对照，不改变已保存记录。") }}
+          </p>
+        </div>
       </section>
     </template>
 
