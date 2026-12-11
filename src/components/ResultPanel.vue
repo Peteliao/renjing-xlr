@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { PALACES } from "../core/divination/palaces";
 import type { DivinationRecord } from "../types/domain";
+import type { PalmMark } from "../ui/handPath";
 import {
   entropyLines,
   entropySummary,
@@ -10,6 +11,7 @@ import {
   rulePackKnown,
   wallClock,
 } from "../ui/present";
+import HandPalm from "./HandPalm.vue";
 
 const props = defineProps<{
   record: DivinationRecord;
@@ -22,6 +24,9 @@ const known = computed(() => rulePackKnown(props.record));
 const clock = computed(() => wallClock(props.record));
 const lines = computed(() => (props.record.entropy ? entropyLines(props.record.entropy) : []));
 const summary = computed(() => (props.record.entropy ? entropySummary(props.record.entropy) : ""));
+const marks = computed<PalmMark[]>(() =>
+  props.record.palaces.map((palace, position) => ({ palace, order: position + 1 })),
+);
 
 const timeCompare = computed(() => {
   if (props.record.mode === "time") return "本次即时间起课";
@@ -62,6 +67,14 @@ const timeCompare = computed(() => {
         </p>
       </li>
     </ol>
+
+    <div class="palm palm--stage">
+      <HandPalm
+        :lit="record.palaces"
+        :marks="marks"
+        :final="record.palaces[2]"
+      />
+    </div>
 
     <p
       v-if="!known"

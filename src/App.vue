@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import CalmPanel from "./components/CalmPanel.vue";
 import CollectStage from "./components/CollectStage.vue";
-import FingerStage from "./components/FingerStage.vue";
+import HandStage from "./components/HandStage.vue";
 import HistoryPanel from "./components/HistoryPanel.vue";
 import ResultPanel from "./components/ResultPanel.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
         @skip="skipAnimation"
         @cancel="cancel"
       />
-      <FingerStage
+      <HandStage
         v-else
         :steps="steps"
         :index="stepIndex"

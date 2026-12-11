@@ -9,6 +9,13 @@
   --accbg: #e8f1ef;
   --warn: #a63d2f;
   --warnbg: #f9ece9;
+  --palm-skin: #fbe6d7;
+  --palm-line: #5e3a24;
+  --palm-crease: #b98a6c;
+  --palm-joint: #c79a7d;
+  --palm-node: #fffdf8;
+  --palm-node-line: #6e472b;
+  --palm-node-text: #4a2e1b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +29,13 @@
     --accbg: #1b2c2a;
     --warn: #e0806f;
     --warnbg: #2e1e1b;
+    --palm-skin: #26302e;
+    --palm-line: #8fa39d;
+    --palm-crease: #46534f;
+    --palm-joint: #3d4946;
+    --palm-node: #1a201f;
+    --palm-node-line: #6fbfb3;
+    --palm-node-text: #e6ebe9;
   }
 }
 
@@ -184,31 +198,189 @@ body {
   margin-top: 0.5rem;
 }
 
-.hold {
-  margin-top: 1rem;
-  padding: 2rem 1rem;
-  border: 1px dashed var(--line);
-  border-radius: 0.75rem;
-  background: var(--accbg);
-  text-align: center;
+.palm {
+  position: relative;
+  max-width: 20rem;
+  margin: 1rem auto 0;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
 }
 
-.hold--active {
-  border-style: solid;
-  border-color: var(--acc);
+.palm--stage {
+  cursor: default;
 }
 
-.hold__hint {
+.palm__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.palm__skin {
+  fill: var(--palm-skin);
+  stroke: var(--palm-line);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.palm--active .palm__skin {
+  stroke: var(--acc);
+}
+
+.palm__crease {
+  fill: none;
+  stroke: var(--palm-crease);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.palm__joint {
+  fill: none;
+  stroke: var(--palm-joint);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.palm__trail {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 2 9;
+}
+
+.palm__node-ring {
+  fill: var(--palm-node);
+  stroke: var(--palm-node-line);
+  stroke-width: 2.5;
+}
+
+.palm__node-text {
+  fill: var(--palm-node-text);
+  font-size: 21px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.palm__node--lit .palm__node-ring {
+  fill: var(--accbg);
+  stroke: var(--acc);
+}
+
+.palm__node--now .palm__node-ring {
+  fill: var(--acc);
+}
+
+.palm__node--now .palm__node-text {
+  fill: var(--bg);
+}
+
+.palm__node--final .palm__node-ring {
+  stroke-width: 4;
+}
+
+.palm__halo {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2;
+  opacity: 0.45;
+}
+
+.palm__mark circle {
+  fill: var(--acc);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+.palm__mark text {
+  fill: var(--bg);
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.palm__ring {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 364.4;
+  stroke-dashoffset: 364.4;
+  transform: rotate(-90deg);
+  transform-box: view-box;
+  transform-origin: 300px 590px;
+  transition: stroke-dashoffset 0.6s linear;
+}
+
+.palm--active .palm__ring {
+  stroke-dashoffset: 0;
+}
+
+.palm__wave {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 300px 590px;
+}
+
+.palm--active .palm__wave {
+  animation: palm-wave 0.9s ease-out infinite;
+}
+
+@keyframes palm-wave {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.palm__go {
+  position: absolute;
+  left: 56%;
+  top: 62%;
   margin: 0;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--acc);
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--bg);
+  font: inherit;
   font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform: translate(-50%, -50%);
 }
 
-.hold__sub {
+.palm__go:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.palm__hint {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.palm__sub {
   margin: 0.25rem 0 0;
   color: var(--mute);
   font-size: 0.875rem;
+  text-align: center;
 }
 
 .button {
@@ -285,35 +457,6 @@ body {
     opacity: 1;
     transform: scale(1.15);
   }
-}
-
-.ring {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 1rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ring__item {
-  padding: 0.6rem 0.25rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  color: var(--mute);
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.ring__item--lit {
-  border-color: var(--acc);
-  background: var(--accbg);
-  color: var(--ink);
-}
-
-.ring__item--now {
-  background: var(--acc);
-  color: var(--bg);
-  font-weight: 600;
 }
 
 .result-wrap:focus {
@@ -520,5 +663,11 @@ body {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  /* 减少动效时不显示蓄力光环，改用掌形描边变色作静态反馈 */
+  .palm__ring,
+  .palm__wave {
+    display: none;
   }
 }

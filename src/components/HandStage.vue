@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { PALACES } from "../core/divination/palaces";
-import type { FingerStep } from "../ui/fingerPath";
+import type { HandStep, PalmMark } from "../ui/handPath";
+import HandPalm from "./HandPalm.vue";
 
 const props = defineProps<{
-  steps: FingerStep[];
+  steps: HandStep[];
   index: number;
   inputs: [number, number, number];
 }>();
@@ -12,10 +13,17 @@ const props = defineProps<{
 const emit = defineEmits<{ skip: [] }>();
 
 const revealed = computed(() => props.steps.slice(0, props.index));
-
-const lit = computed(() => new Set(revealed.value.map((step) => step.palace)));
-
-const current = computed<FingerStep | undefined>(() => revealed.value.at(-1));
+const current = computed<HandStep | undefined>(() => revealed.value.at(-1));
+const lit = computed(() => revealed.value.map((step) => step.palace));
+const marks = computed<PalmMark[]>(() =>
+  revealed.value
+    .filter((step) => step.landing)
+    .map((step) => ({ palace: step.palace, order: step.round + 1 })),
+);
+const finished = computed(() => props.index >= props.steps.length);
+const finalPalace = computed<number | null>(() =>
+  finished.value ? (props.steps.at(-1)?.palace ?? null) : null,
+);
 </script>
 
 <template>
@@ -31,19 +39,14 @@ const current = computed<FingerStep | undefined>(() => revealed.value.at(-1));
         起手
       </template>
     </p>
-    <ol class="ring">
-      <li
-        v-for="(name, palace) in PALACES"
-        :key="name"
-        class="ring__item"
-        :class="{
-          'ring__item--lit': lit.has(palace),
-          'ring__item--now': current?.palace === palace,
-        }"
-      >
-        {{ name }}
-      </li>
-    </ol>
+    <div class="palm palm--stage">
+      <HandPalm
+        :lit="lit"
+        :now="current?.palace ?? null"
+        :marks="marks"
+        :final="finalPalace"
+      />
+    </div>
     <div class="stage__actions">
       <button
         class="button"

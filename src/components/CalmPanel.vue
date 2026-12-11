@@ -5,6 +5,7 @@ import type { DayBoundary, LunarSnapshot } from "../types/domain";
 import { lunarText } from "../ui/present";
 import { HOLD_THRESHOLD_MS, PressHold } from "../ui/pressHold";
 import type { DivineMode } from "../ui/useDivination";
+import HandPalm from "./HandPalm.vue";
 
 const props = defineProps<{
   lunar: LunarSnapshot;
@@ -65,6 +66,11 @@ function onPointerDown(event: PointerEvent): void {
 
 function onPointerUp(): void {
   if (hold.up()) holding.value = false;
+}
+
+/** 掌心「起课」按钮自带点击语义，不参与按住计时与交互采样。 */
+function onGoPointerDown(event: PointerEvent): void {
+  event.stopPropagation();
 }
 
 function updateNumber(index: number, value: string): void {
@@ -195,28 +201,29 @@ onBeforeUnmount(() => {
 
     <div
       ref="areaRef"
-      class="hold"
-      :class="{ 'hold--active': holding }"
+      class="palm"
+      :class="{ 'palm--active': holding }"
       @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
       @pointerleave="onPointerUp"
     >
-      <p class="hold__hint">
-        按住此处 {{ HOLD_THRESHOLD_MS / 1000 }} 秒起课，提前松手不起课
-      </p>
-      <p class="hold__sub">
-        触摸与指针时序会作为环境样本参与本次起课
-      </p>
+      <HandPalm charge />
+      <button
+        class="palm__go"
+        type="button"
+        :disabled="!canStart"
+        @pointerdown="onGoPointerDown"
+        @click="emit('start')"
+      >
+        起课
+      </button>
     </div>
-
-    <button
-      class="button button--primary"
-      type="button"
-      :disabled="!canStart"
-      @click="emit('start')"
-    >
-      起课
-    </button>
+    <p class="palm__hint">
+      按住掌心 {{ HOLD_THRESHOLD_MS / 1000 }} 秒起课，提前松手不起课；也可直接点掌心「起课」
+    </p>
+    <p class="palm__sub">
+      触摸与指针时序会作为环境样本参与本次起课
+    </p>
   </section>
 </template>

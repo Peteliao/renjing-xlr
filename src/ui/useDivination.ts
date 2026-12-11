@@ -7,12 +7,10 @@ import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
 import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
 import { HistoryStore, type ImportSummary } from "../storage/HistoryStore";
 import type { DayBoundary, DivinationRecord } from "../types/domain";
-import { fingerSteps, type FingerStep } from "./fingerPath";
+import { handPlan, stepIntervalMs, type HandStep } from "./handPath";
 
 export type Phase = "idle" | "collecting" | "finger" | "done";
 export type DivineMode = "time" | "entropy" | "manual";
-
-const FINGER_STEP_MS = 140;
 
 export interface DivineForm {
   mode: DivineMode;
@@ -63,7 +61,7 @@ export function useDivination() {
   const saveError = ref<string | undefined>();
   const error = ref<string | undefined>();
   const message = ref("");
-  const steps = ref<FingerStep[]>([]);
+  const steps = ref<HandStep[]>([]);
   const stepIndex = ref(0);
   const reducedMotion = ref(false);
   const skipped = ref(false);
@@ -90,7 +88,8 @@ export function useDivination() {
   }
 
   function startFinger(target: DivinationRecord): void {
-    steps.value = fingerSteps(target.inputs);
+    const plan = handPlan(target.inputs);
+    steps.value = plan.steps;
     stepIndex.value = 0;
     phase.value = "finger";
     message.value = "正在掐指推演";
@@ -101,7 +100,7 @@ export function useDivination() {
         return;
       }
       stepIndex.value += 1;
-    }, FINGER_STEP_MS);
+    }, stepIntervalMs(plan.steps.length));
   }
 
   async function start(req: DivineRequest): Promise<void> {
