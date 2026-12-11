@@ -40,7 +40,7 @@ const {
 } = useDivination();
 
 const brandMark = `${import.meta.env.BASE_URL}标徽.svg`;
-const tab = ref<"divine" | "history">("divine");
+const tab = ref<"divine" | "history" | "settings">("divine");
 const mode = ref<DivineMode>("entropy");
 const dayBoundary = ref<DayBoundary>("00:00");
 const question = ref("");
@@ -146,6 +146,15 @@ onBeforeUnmount(() => {
         >
           历史（{{ history.length }}）
         </button>
+        <button
+          class="tabs__btn"
+          :class="{ 'tabs__btn--on': tab === 'settings' }"
+          type="button"
+          :aria-pressed="tab === 'settings'"
+          @click="tab = 'settings'"
+        >
+          设置
+        </button>
       </nav>
       <HelpDialog />
     </div>
@@ -172,14 +181,11 @@ onBeforeUnmount(() => {
         :day-boundary="dayBoundary"
         :mode="mode"
         :question="question"
-        :save-question="saveQuestion"
         :manual-numbers="manualNumbers"
         :busy="running"
         :interaction="interaction"
-        @update:day-boundary="dayBoundary = $event"
         @update:mode="mode = $event"
         @update:question="question = $event"
-        @update:save-question="saveQuestion = $event"
         @update:manual-numbers="manualNumbers = $event"
         @start="submit"
         @hold-commit="submit"
@@ -222,6 +228,43 @@ onBeforeUnmount(() => {
           @restart="restart"
         />
       </div>
+    </template>
+
+    <template v-else-if="tab === 'settings'">
+      <section class="panel settings">
+        <h2 class="panel__title">
+          设置
+        </h2>
+        <p class="settings__lead">
+          仅影响本次设备及后续起课，不改变已保存的历史记录。
+        </p>
+        <label class="check">
+          <input
+            type="checkbox"
+            :checked="saveQuestion"
+            @change="saveQuestion = ($event.target as HTMLInputElement).checked"
+          >
+          <span>把问题文本存入本机记录（默认不存）</span>
+        </label>
+        <label class="field">
+          <span class="field__label">换日口径</span>
+          <select
+            class="field__input"
+            :value="dayBoundary"
+            @change="dayBoundary = ($event.target as HTMLSelectElement).value as DayBoundary"
+          >
+            <option value="00:00">
+              00:00（午夜换日）
+            </option>
+            <option value="23:00">
+              23:00（子初换日）
+            </option>
+          </select>
+        </label>
+        <p class="panel__hint calm__setting-hint">
+          影响农历日期与时间起课，不影响已保存记录。
+        </p>
+      </section>
     </template>
 
     <template v-else>

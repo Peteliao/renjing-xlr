@@ -18,7 +18,6 @@ const renderCalm = (mode: DivineMode): Promise<string> =>
       dayBoundary: "00:00" as DayBoundary,
       mode,
       question: "",
-      saveQuestion: false,
       manualNumbers: ["", "", ""] as [string, string, string],
       busy: false,
       interaction: new InteractionProvider(),
@@ -32,8 +31,11 @@ describe("起课页说明", () => {
     expect(await renderCalm("manual")).toContain("自报 1–999 三个整数");
   });
 
-  it("换日口径说明影响范围", async () => {
-    expect(await renderCalm("entropy")).toContain("影响农历日期与时间起课，不影响已保存记录");
+  it("起课页仅轻量展示换日状态，设置不占主流程", async () => {
+    const html = await renderCalm("entropy");
+    expect(html).toContain("00:00 换日");
+    expect(html).not.toContain("换日口径");
+    expect(html).not.toContain("更多设置");
   });
 });
 

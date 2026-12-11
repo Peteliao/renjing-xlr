@@ -12,17 +12,14 @@ const props = defineProps<{
   dayBoundary: DayBoundary;
   mode: DivineMode;
   question: string;
-  saveQuestion: boolean;
   manualNumbers: [string, string, string];
   busy: boolean;
   interaction: InteractionProvider;
 }>();
 
 const emit = defineEmits<{
-  "update:dayBoundary": [value: DayBoundary];
   "update:mode": [value: DivineMode];
   "update:question": [value: string];
-  "update:saveQuestion": [value: boolean];
   "update:manualNumbers": [value: [string, string, string]];
   start: [];
   holdCommit: [];
@@ -76,11 +73,6 @@ function onPointerUp(): void {
   if (hold.up()) holding.value = false;
 }
 
-/** 掌心「起课」按钮自带点击语义，不参与按住计时与交互采样。 */
-function onGoPointerDown(event: PointerEvent): void {
-  event.stopPropagation();
-}
-
 function updateNumber(index: number, value: string): void {
   const next = [...numbers.value] as [string, string, string];
   next[index] = value;
@@ -100,14 +92,9 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="panel calm">
-    <header class="calm__head">
-      <h2 class="panel__title">
-        静心
-      </h2>
-      <p class="calm__lunar">
-        {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
-      </p>
-    </header>
+    <p class="calm__status">
+      {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
+    </p>
 
     <div class="calm__grid">
       <div class="calm__col">
@@ -187,49 +174,16 @@ onBeforeUnmount(() => {
           </p>
         </fieldset>
 
-        <div class="calm__form">
-          <label class="field">
-            <span class="field__label">所问之事（可选）</span>
-            <input
-              class="field__input"
-              type="text"
-              maxlength="200"
-              :value="question"
-              @input="emit('update:question', ($event.target as HTMLInputElement).value)"
-            >
-          </label>
-
-          <details class="calm__more">
-            <summary class="calm__more-summary">
-              更多设置
-            </summary>
-            <label class="check">
-              <input
-                type="checkbox"
-                :checked="saveQuestion"
-                @change="emit('update:saveQuestion', ($event.target as HTMLInputElement).checked)"
-              >
-              <span>把问题文本存入本机记录（默认不存）</span>
-            </label>
-            <label class="field">
-              <span class="field__label">换日口径</span>
-              <select
-                class="field__input"
-                :value="dayBoundary"
-                @change="emit('update:dayBoundary', ($event.target as HTMLSelectElement).value as DayBoundary)"
-              >
-                <option value="00:00">
-                  00:00（午夜换日）
-                </option>
-                <option value="23:00">
-                  23:00（子初换日）
-                </option>
-              </select>
-            </label>
-            <p class="panel__hint calm__setting-hint">
-              影响农历日期与时间起课，不影响已保存记录。
-            </p>
-          </details>
+        <div class="calm__question-wrap">
+          <input
+            class="field__input calm__question"
+            type="text"
+            maxlength="200"
+            placeholder="所问之事（可选）"
+            aria-label="所问之事（可选）"
+            :value="question"
+            @input="emit('update:question', ($event.target as HTMLInputElement).value)"
+          >
         </div>
 
         <div class="calm__start">
@@ -258,21 +212,19 @@ onBeforeUnmount(() => {
           @pointerleave="onPointerUp"
         >
           <HandPalm charge />
-          <button
-            class="palm__go"
-            type="button"
-            :disabled="!canStart"
-            @pointerdown="onGoPointerDown"
-            @click="emit('start')"
+          <div
+            class="palm__focus"
+            aria-hidden="true"
           >
-            起课
-          </button>
+            <span class="palm__focus-dot" />
+            <span>长按聚气</span>
+          </div>
         </div>
         <p class="palm__hint">
-          按住掌心 {{ HOLD_THRESHOLD_MS / 1000 }} 秒起课，提前松手不起课
+          按住掌心 {{ HOLD_THRESHOLD_MS / 1000 }} 秒聚气起课，提前松手不起课
         </p>
         <p class="palm__sub">
-          也可直接点掌心 · 触摸与指针时序会作为环境样本参与本次起课
+          触摸与指针时序会作为环境样本参与本次起课
         </p>
       </div>
     </div>

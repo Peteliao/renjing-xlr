@@ -354,21 +354,25 @@ body {
   font-size: 0.875rem;
 }
 
-/* ---------- 起课：模式 / 表单 / 掌区 ---------- */
-
-.calm__head {
+.settings {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.75rem;
-  margin-bottom: 0.85rem;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.calm__lunar {
-  margin: 0;
+.settings__lead {
+  margin: 0 0 0.25rem;
+  color: var(--mute);
+  font-size: 0.875rem;
+}
+
+/* ---------- 起课：模式 / 表单 / 掌区 ---------- */
+
+.calm__status {
+  margin: 0 0 0.75rem;
   color: var(--mute);
   font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
 .calm__grid {
@@ -405,23 +409,24 @@ body {
   order: 2;
 }
 
-.calm__palm {
+.calm__question-wrap {
   order: 3;
+  margin-top: 0;
+}
+
+.calm__question {
+  max-width: none;
+}
+
+.calm__palm {
+  order: 4;
 }
 
 .calm__start {
-  order: 4;
+  order: 5;
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
-}
-
-.calm__form {
-  order: 5;
-}
-
-.calm__form > .field {
-  margin-top: 0;
 }
 
 .calm__start-btn {
@@ -432,10 +437,18 @@ body {
 }
 
 .calm__keys {
+  display: none;
   margin: 0.3rem 0 0;
   color: var(--mute);
   font-size: 0.8125rem;
   text-align: center;
+}
+
+/* 键盘/鼠标桌面端才提示按键起课；手机触屏端不占首屏。 */
+@media (hover: hover) and (pointer: fine) {
+  .calm__keys {
+    display: block;
+  }
 }
 
 .seg {
@@ -562,24 +575,6 @@ body {
   width: 1.15rem;
   height: 1.15rem;
   accent-color: var(--acc);
-}
-
-.calm__more {
-  margin-top: 0.35rem;
-  border-top: 1px dashed var(--line);
-}
-
-.calm__more-summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--mute);
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-.calm__more[open] .calm__more-summary {
-  color: var(--ink);
 }
 
 /* ---------- 手掌 ---------- */
@@ -744,34 +739,40 @@ body {
   }
 }
 
-.palm__go {
+.palm__focus {
   position: absolute;
   z-index: 2;
   left: 56%;
   top: 62%;
-  min-width: 4.75rem;
-  min-height: 2.75rem;
-  margin: 0;
-  padding: 0.45rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 4.6rem;
+  height: 4.6rem;
   border: 1px solid var(--acc);
-  border-radius: 999px;
-  background: var(--acc);
-  color: var(--bg);
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--acc);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  opacity: 0.82;
   transform: translate(-50%, -50%);
-  box-shadow: 0 10px 22px -12px rgba(20, 60, 55, 0.65);
+  pointer-events: none;
 }
 
-.palm__go:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.palm__focus-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--acc);
+  border-radius: 50%;
+  background: var(--accbg);
+}
+
+.palm--active .palm__focus {
+  opacity: 1;
+  box-shadow: 0 0 0 0.3rem var(--accbg);
 }
 
 .palm__hint {
@@ -1470,6 +1471,7 @@ body {
 
 .app__foot {
   margin-top: 2rem;
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   text-align: center;
   color: var(--mute);
   font-size: 0.875rem;
@@ -1513,17 +1515,49 @@ body {
     font-size: 1.5rem;
   }
 
-  .calm__head {
-    margin-bottom: 0.65rem;
+  .tabs__btn {
+    padding-inline: 0.55rem;
+    font-size: 0.875rem;
+  }
+
+  .help-open {
+    padding-inline: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .panel {
+    padding: 0.85rem;
+  }
+
+  .calm__status {
+    margin-bottom: 0.5rem;
+  }
+
+  .calm__grid {
+    gap: 0.6rem;
+  }
+
+  .calm__palm .palm {
+    width: min(100%, 13rem);
+  }
+
+  .palm__focus {
+    width: 4rem;
+    height: 4rem;
+    font-size: 0.7rem;
   }
 
   .palm__hint {
-    margin-top: 0.35rem;
-    font-size: 0.875rem;
+    margin-top: 0.3rem;
+    font-size: 0.8125rem;
   }
 
   .palm__sub {
     display: none;
+  }
+
+  .app__foot {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   }
 
   .help {

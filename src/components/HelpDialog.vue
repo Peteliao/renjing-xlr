@@ -72,7 +72,7 @@ function onDialogClick(event: MouseEvent): void {
         <ol>
           <li>选起课方式：报数、时间或手动。</li>
           <li>可填写「所问之事」，默认不存入记录。</li>
-          <li>按住掌心至起课，或直接点「起课」。</li>
+          <li>按住掌心至起课，或点下方「即刻起课」。</li>
           <li>展开批封看三宫与五维，结果会自动存到本机，可在「历史」回看与导出。</li>
         </ol>
       </section>
