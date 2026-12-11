@@ -124,7 +124,7 @@ const markSlots = computed(() =>
 <template>
   <svg
     class="palm__svg"
-    viewBox="20 130 500 740"
+    viewBox="20 120 500 750"
     role="img"
     :aria-label="label"
   >
