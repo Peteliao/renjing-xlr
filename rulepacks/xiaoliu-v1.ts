@@ -4,12 +4,13 @@ import type { RulePack } from "../src/core/divination/rules";
  * 口径：五行取《玉匣记》主流；吉凶取温和中性表述，留连定「平」而非「小凶」；
  * 小吉五行取「水」（近现代少数资料作「木」）。六神取通行配对。
  * 单宫三才、五维短参与 36 组日加时合批全部独立撰写，未抄录任何既有资料。
- * 核验前保持 verified === false，生产构建会被 scripts/check-rulepack.mjs 拦截。
+ * 已经项目所有者终审确认（见 docs/rulepack-xiaoliu-v1.md），verified 置为 true；
+ * 生产构建由 scripts/check-rulepack.mjs 放行。
  */
 export const XIAOLIU_V1: RulePack = {
   id: "xiaoliu-v1",
   leapMonth: "same-month",
-  verified: false,
+  verified: true,
   palaces: [
     {
       index: 0,

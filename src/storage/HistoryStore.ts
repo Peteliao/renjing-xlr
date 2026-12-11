@@ -7,6 +7,8 @@ import {
 
 export interface HistoryBackend {
   put(record: DivinationRecord): Promise<void>;
+  /** 单个 readwrite 事务内批量写入；任一条失败则整批回滚。 */
+  putMany(records: readonly DivinationRecord[]): Promise<void>;
   get(id: string): Promise<DivinationRecord | undefined>;
   getAll(): Promise<DivinationRecord[]>;
   delete(id: string): Promise<void>;
@@ -45,6 +47,20 @@ export class IndexedDbBackend implements HistoryBackend {
 
   async put(record: DivinationRecord): Promise<void> {
     await this.run("readwrite", (store) => store.put(record));
+  }
+
+  async putMany(records: readonly DivinationRecord[]): Promise<void> {
+    if (records.length === 0) return;
+    const db = await this.open();
+    return new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      for (const record of records) store.put(record);
+      // 任一 put 请求失败会中止整个 readwrite 事务，已排队的写入一并回滚。
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB 事务失败"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB 事务中止"));
+    });
   }
 
   async get(id: string): Promise<DivinationRecord | undefined> {
@@ -170,7 +186,10 @@ export class HistoryStore {
     }
 
     const summary: ImportSummary = { imported: 0, duplicates: 0, rejected: [] };
+    const accepted: DivinationRecord[] = [];
     const seen = new Set<string>();
+    // 去重基于写入前的当前列表，不边写边查；同 id 冲突保留本地记录。
+    const existingIds = new Set((await this.backend.getAll()).map((record) => record.id));
 
     for (const [index, raw] of envelope.records.entries()) {
       let record: DivinationRecord;
@@ -193,15 +212,17 @@ export class HistoryStore {
       }
       seen.add(record.id);
 
-      // 同 id 冲突时保留本地记录
-      if (await this.backend.get(record.id)) {
+      if (existingIds.has(record.id)) {
         summary.duplicates += 1;
         continue;
       }
-      await this.backend.put(record);
-      summary.imported += 1;
+      existingIds.add(record.id);
+      accepted.push(record);
     }
 
+    // 全部解析、校验、去重完成后一次写入：单 readwrite 事务，任一条持久化异常整批回滚。
+    await this.backend.putMany(accepted);
+    summary.imported = accepted.length;
     return summary;
   }
 

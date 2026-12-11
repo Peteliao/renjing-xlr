@@ -39,6 +39,18 @@ export class MemoryBackend implements HistoryBackend {
     this.records.set(record.id, record);
   }
 
+  async putMany(records: readonly DivinationRecord[]): Promise<void> {
+    // 与 IndexedDB readwrite 事务对齐：任一条失败则恢复写入前快照，整批回滚。
+    const snapshot = new Map(this.records);
+    try {
+      for (const record of records) await this.put(record);
+    } catch (error) {
+      this.records.clear();
+      for (const [id, record] of snapshot) this.records.set(id, record);
+      throw error;
+    }
+  }
+
   async get(id: string): Promise<DivinationRecord | undefined> {
     return this.records.get(id);
   }
@@ -55,7 +67,7 @@ export class MemoryBackend implements HistoryBackend {
 export const baseTimeRecord: DivinationRecord = {
   schemaVersion: 2,
   id: "11111111-1111-4111-8111-111111111111",
-  anchor: "2024-02-10T03:00:00.000Z",
+  anchor: "2024-02-09T16:00:00.000Z",
   timezone: "Asia/Taipei",
   ruleId: "xiaoliu-v1",
   dayBoundary: "00:00",
@@ -68,7 +80,7 @@ export const baseTimeRecord: DivinationRecord = {
 export const baseManualRecord: DivinationRecord = {
   schemaVersion: 2,
   id: "22222222-2222-4222-8222-222222222222",
-  anchor: "2024-02-10T03:00:00.000Z",
+  anchor: "2024-02-09T16:00:00.000Z",
   timezone: "Asia/Taipei",
   ruleId: "xiaoliu-v1",
   dayBoundary: "00:00",
@@ -83,7 +95,7 @@ export const baseManualRecord: DivinationRecord = {
 export const baseEntropyRecord: DivinationRecord = {
   schemaVersion: 2,
   id: "33333333-3333-4333-8333-333333333333",
-  anchor: "2024-02-10T03:00:00.000Z",
+  anchor: "2024-02-09T16:00:00.000Z",
   timezone: "Asia/Taipei",
   ruleId: "xiaoliu-v1",
   dayBoundary: "00:00",

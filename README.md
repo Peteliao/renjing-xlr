@@ -2,9 +2,9 @@
 
 **壬境（RenJing）** 是一个纯前端、零后端的小六壬起课 PWA：把「以时为基、以境为引」落实为三种取数方式——环境熵报数、时间起课、手动报数——再按公开的小六壬规则推演六宫。所有计算在本机完成，无账号、无上传、无第三方分析，断网也能继续起课与查看历史。
 
-> **在线测试预览：<https://peteliao.github.io/renjing-xlr/>**
+> **在线正式版：<https://peteliao.github.io/renjing-xlr/>**
 > 
-> 当前为 **测试预览**：规则包尚未逐条核验（`verified: false`），页面页脚会保留「规则包未核验」提示。正式发布前需完成规则核验并改用 `npm run build`。
+> 当前为 **已核验正式版**：规则包已完成终审（`verified: true`），底稿见 `docs/rulepack-xiaoliu-v1.md`；发布产物由 `npm run build` 正式闸门校验通过后生成。
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -70,13 +70,13 @@
 
 没有后端。应用不发送任何数据到服务器，历史记录只存在当前浏览器的 IndexedDB 中，清理站点数据会丢失，可导出 JSON 备份或迁移。首次在线打开后，Service Worker 会缓存应用外壳与静态资源，之后断网仍可打开并起课；SW 仅在 HTTPS 或 localhost 下生效。
 
-### 4. 为什么线上页脚写着「规则包未核验」？
+### 4. 规则包核验状态如何确认？
 
-这是有意的发布门禁。当前公开的是测试预览，规则包 `verified` 仍为 `false`，`npm run build` 会直接失败，只有 `npm run build:preview` 才允许产出未核验版本。完成逐条核验后，将 `verified` 置为 `true` 并用正式构建命令发布即可，页脚提示会随之消失。
+规则包已完成人工终审，`verified` 为 `true`；口径、流派取舍、原创批语与样例复算记录见 `docs/rulepack-xiaoliu-v1.md`。`npm run build` 的正式闸门会校验规则包结构与核验状态，通过后才能产出发布包，页面页脚不再出现「规则包未核验」提示。
 
 ### 5. GitHub Pages 上为什么没有严格 CSP 响应头？
 
-GitHub Pages 不支持 `_headers` 文件，所以线上预览页不会收到仓库中定义的 CSP 响应头；这是托管平台的限制，不是应用内联了脚本。应用本身仍保持零内联 `<script>` / `<style>`，构建扫描为零，并可随时部署到支持 `_headers` 的 Cloudflare Pages 等平台获得完整安全响应头。
+GitHub Pages 不支持 `_headers` 文件，所以线上正式版不会收到仓库中定义的 CSP 响应头；这是托管平台的限制，不是应用内联了脚本。应用本身仍保持零内联 `<script>` / `<style>`，构建扫描为零，并可随时部署到支持 `_headers` 的 Cloudflare Pages 等平台获得完整安全响应头。
 
 ## 本地开发与验证
 
@@ -87,9 +87,8 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest：22 个测试文件 / 154 项测试
-npm run build:preview  # 允许未核验规则包的构建
-npm run build          # 正式构建；规则包未核验会失败
+npm test               # Vitest：23 个测试文件 / 175 项测试
+npm run build          # 正式构建；规则包闸门校验通过后放行
 ```
 
 对构建产物做严格 CSP 烟测（按 `dist/_headers` 下发安全响应头）：
@@ -101,20 +100,20 @@ node scripts/serve-csp.mjs 4173
 子路径构建（例如 GitHub Pages 项目页）：
 
 ```bash
-VITE_BASE=/renjing-xlr/ npm run build:preview
+VITE_BASE=/renjing-xlr/ npm run build
 ```
 
-> Windows Git Bash 下请写成 `VITE_BASE=renjing-xlr/`（构建配置会自动补全首尾斜杠），避免 MSYS 将 `/renjing-xlr/` 转换成磁盘路径。
+`normalizeBase` 同时接受 `renjing-xlr/` 与 `/renjing-xlr/`，两种情况输出的 `index.html` 资源 base 与 `sw.js` 中的 `PRECACHE` / `BASE` 都以 `/` 开头并指向 `/renjing-xlr/`。Windows Git Bash 下若传带前导斜杠的值，请加 `MSYS_NO_PATHCONV=1` 防止 MSYS 把 `/renjing-xlr/` 改写成磁盘路径；或直接写成 `VITE_BASE=renjing-xlr/`。
 
 ## 部署
 
-`.github/workflows/deploy-pages.yml` 在推送到 `main` 或手动触发时执行：安装依赖 → 规则包门禁（预览模式）→ 类型检查 → ESLint → 测试 → 构建 → 通过官方 `actions/deploy-pages` 发布到 GitHub Pages。
+`.github/workflows/deploy-pages.yml` 在推送到 `main` 或手动触发时执行：安装依赖 → 类型检查 → ESLint → 测试 → 正式构建（`npm run build` 内含规则包闸门）→ 通过官方 `actions/deploy-pages` 发布到 GitHub Pages。
 
 工作流会根据仓库名自动设置子路径：普通仓库为 `/<repo>/`，`<user>.github.io` 仓库为 `/`。因此无需在代码里写死 GitHub Pages 地址。
 
-- GitHub Pages 忽略 `public/_headers`，线上预览不带严格 CSP 响应头（见 FAQ 5）。
+- GitHub Pages 忽略 `public/_headers`，线上正式版不带严格 CSP 响应头（见 FAQ 5）。
 - 部署到 Cloudflare Pages 等支持 `_headers` 的平台时，`public/_headers` 会随构建产物生效。
-- `public/robots.txt` 与 `public/sitemap.xml` 已指向测试地址；更换域名时请同步更新 `index.html` 中的 canonical、Open Graph 与这两份文件。
+- `public/robots.txt` 与 `public/sitemap.xml` 已指向正式地址；更换域名时请同步更新 `index.html` 中的 canonical、Open Graph 与这两份文件。
 
 ## 项目结构
 
@@ -132,7 +131,7 @@ src/
 public/             manifest、图标、robots、sitemap、_headers
 rulepacks/          可核验规则包 xiaoliu-v1.ts
 scripts/            规则包门禁、图标生成、CSP 静态服务
-tests/              22 个测试文件，覆盖熵、随机、日历、规则、存储、UI
+tests/              23 个测试文件，覆盖熵、随机、日历、规则、存储、UI
 .github/workflows/  GitHub Pages 部署
 docs/screenshots/   README 截图
 ```

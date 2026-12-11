@@ -1,12 +1,18 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
+import { chantByTime } from "../../src/core/divination/chant";
 import {
   HistoryStore,
   ImportError,
   IndexedDbBackend,
   type ExportEnvelope,
 } from "../../src/storage/HistoryStore";
-import { MAX_IMPORT_BYTES, MAX_IMPORT_RECORDS } from "../../src/storage/recordSchema";
+import {
+  lunarFromAnchor,
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_RECORDS,
+} from "../../src/storage/recordSchema";
+import type { DivinationRecord } from "../../src/types/domain";
 import {
   baseEntropyRecord,
   baseManualRecord,
@@ -19,11 +25,45 @@ const envelope = (records: unknown[]): string =>
 
 const newStore = (): HistoryStore => new HistoryStore({ backend: new MemoryBackend() });
 
+/** 按 anchor 重算自洽的时间起课记录，避免测试里写死与锚点矛盾的农历。 */
+const timeRecordAt = (id: string, anchor: string): DivinationRecord => {
+  const lunar = lunarFromAnchor(anchor, baseTimeRecord.timezone, baseTimeRecord.dayBoundary)!;
+  return {
+    ...baseTimeRecord,
+    id,
+    anchor,
+    lunar,
+    inputs: [lunar.month, lunar.day, lunar.shichen],
+    palaces: chantByTime(lunar.month, lunar.day, lunar.shichen),
+  };
+};
+
+/** 让第 N 条持久化抛错，模拟事务中途失败。 */
+class FailingBackend extends MemoryBackend {
+  constructor(private readonly failId: string) {
+    super();
+  }
+
+  override async put(record: DivinationRecord): Promise<void> {
+    if (record.id === this.failId) throw new Error("persist failed");
+    await super.put(record);
+  }
+}
+
+class SpyBatchBackend extends MemoryBackend {
+  readonly batches: DivinationRecord[][] = [];
+
+  override async putMany(records: readonly DivinationRecord[]): Promise<void> {
+    this.batches.push([...records]);
+    await super.putMany(records);
+  }
+}
+
 describe("HistoryStore", () => {
   it("保存后按起课时间倒序列出", async () => {
     const store = newStore();
-    await store.save({ ...baseTimeRecord, id: "a", anchor: "2024-01-01T00:00:00.000Z" });
-    await store.save({ ...baseTimeRecord, id: "b", anchor: "2024-06-01T00:00:00.000Z" });
+    await store.save(timeRecordAt("a", "2024-01-01T00:00:00.000Z"));
+    await store.save(timeRecordAt("b", "2024-06-01T00:00:00.000Z"));
 
     expect((await store.list()).map((record) => record.id)).toEqual(["b", "a"]);
     expect((await store.get("a"))?.id).toBe("a");
@@ -55,7 +95,7 @@ describe("HistoryStore", () => {
     await store.save({ ...baseTimeRecord, question: "本地" });
 
     const summary = await store.importJSON(
-      envelope([{ ...baseTimeRecord, question: "导入", anchor: "2020-01-01T00:00:00.000Z" }]),
+      envelope([{ ...baseTimeRecord, question: "导入" }]),
     );
 
     expect(summary).toEqual({ imported: 0, duplicates: 1, rejected: [] });
@@ -104,6 +144,28 @@ describe("HistoryStore", () => {
     expect(summary).toEqual({ imported: 1, duplicates: 1, rejected: [] });
   });
 
+  it("跨夏令时与跨时区的合法记录可导入", async () => {
+    const store = newStore();
+    const anchor = "2024-03-10T07:00:00.000Z"; // 纽约 03:00 EDT
+    const lunar = lunarFromAnchor(anchor, "America/New_York", "00:00")!;
+    const record = {
+      ...baseTimeRecord,
+      id: "dst",
+      anchor,
+      timezone: "America/New_York",
+      lunar,
+      inputs: [lunar.month, lunar.day, lunar.shichen],
+      palaces: chantByTime(lunar.month, lunar.day, lunar.shichen),
+    };
+
+    expect(await store.importJSON(envelope([record]))).toEqual({
+      imported: 1,
+      duplicates: 0,
+      rejected: [],
+    });
+    expect((await store.get("dst"))?.lunar).toEqual(lunar);
+  });
+
   it("未知 ruleId 可导入", async () => {
     const store = newStore();
     const summary = await store.importJSON(envelope([{ ...baseTimeRecord, ruleId: "unknown-pack" }]));
@@ -118,6 +180,50 @@ describe("HistoryStore", () => {
     expect(parsed.app).toBe("renjing-xlr");
     expect(parsed.formatVersion).toBe(1);
     expect(parsed.records).toHaveLength(1);
+  });
+
+  it("全部校验去重后一次 putMany 写入，拒绝项与冲突项不进批次", async () => {
+    const backend = new SpyBatchBackend();
+    const store = new HistoryStore({ backend });
+    await store.save(baseTimeRecord);
+
+    const summary = await store.importJSON(
+      envelope([
+        baseManualRecord,
+        { ...baseEntropyRecord, palaces: [5, 5, 5] },
+        baseEntropyRecord,
+        baseTimeRecord,
+        baseManualRecord,
+      ]),
+    );
+
+    expect(summary.imported).toBe(2);
+    expect(summary.duplicates).toBe(2);
+    expect(summary.rejected).toMatchObject([{ index: 1, id: baseEntropyRecord.id }]);
+    expect(backend.batches).toHaveLength(1);
+    expect(backend.batches[0].map((record) => record.id)).toEqual([
+      baseManualRecord.id,
+      baseEntropyRecord.id,
+    ]);
+  });
+
+  it("第 N 条持久化异常：整批回滚，前 N-1 条均未写入", async () => {
+    const backend = new FailingBackend("c");
+    const store = new HistoryStore({ backend });
+    const records = ["a", "b", "c", "d"].map((id) => ({ ...baseTimeRecord, id }));
+
+    await expect(store.importJSON(envelope(records))).rejects.toThrow(/persist failed/);
+    expect(backend.records.size).toBe(0);
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("IndexedDB 后端 putMany 在单事务中写入全部记录", async () => {
+    const backend = new IndexedDbBackend(`xiaoliuren-batch-${Math.random().toString(36).slice(2)}`);
+    const records = ["a", "b", "c"].map((id) => ({ ...baseTimeRecord, id }));
+
+    await backend.putMany(records);
+    await backend.putMany([]);
+    expect((await backend.getAll()).map((record) => record.id).sort()).toEqual(["a", "b", "c"]);
   });
 
   it("IndexedDB 后端可读写与删除", async () => {

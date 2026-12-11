@@ -56,6 +56,8 @@ export function useDivination() {
 
   const phase = ref<Phase>("idle");
   const running = ref(false);
+  /** 采集已完成、正在持久化写入：此时不可再取消，UI 须禁用取消按钮。 */
+  const persisting = ref(false);
   const record = ref<DivinationRecord | undefined>();
   const saved = ref(false);
   const saveError = ref<string | undefined>();
@@ -114,6 +116,7 @@ export function useDivination() {
     stepIndex.value = 0;
     skipRequested = false;
     skipped.value = false;
+    persisting.value = false;
 
     const collecting = req.mode === "numbers" && !req.manualNumbers;
     phase.value = collecting ? "collecting" : "idle";
@@ -121,7 +124,13 @@ export function useDivination() {
 
     controller = new AbortController();
     try {
-      const outcome = await service.divine({ ...req, signal: controller.signal });
+      const outcome = await service.divine({
+        ...req,
+        signal: controller.signal,
+        onPersistStart: () => {
+          persisting.value = true;
+        },
+      });
       record.value = outcome.record;
       saved.value = outcome.saved;
       saveError.value = outcome.saveError;
@@ -143,12 +152,17 @@ export function useDivination() {
       }
     } finally {
       controller = undefined;
+      persisting.value = false;
       running.value = false;
     }
   }
 
-  /** 取消：起课进行中即中止（抛 AbortError 且不入库）；动画阶段仅结束动画。 */
+  /**
+   * 取消：采集完成提交前取消不入库；进入持久化写入后不再中止。
+   * 动画阶段取消仅结束动画。
+   */
   function cancel(): void {
+    if (persisting.value) return;
     if (running.value) controller?.abort();
     else if (phase.value === "finger") finish();
   }
@@ -230,6 +244,7 @@ export function useDivination() {
     interaction,
     phase,
     running,
+    persisting,
     record,
     saved,
     saveError,

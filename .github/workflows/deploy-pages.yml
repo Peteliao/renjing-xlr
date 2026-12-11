@@ -1,4 +1,4 @@
-name: Deploy preview to GitHub Pages
+name: Deploy to GitHub Pages
 
 on:
   push:
@@ -37,9 +37,6 @@ jobs:
             echo "VITE_BASE=/$repo/" >> "$GITHUB_ENV"
           fi
 
-      - name: Rule pack gate (preview)
-        run: node scripts/check-rulepack.mjs --allow-unverified
-
       - name: Type check
         run: npm run typecheck
 
@@ -54,8 +51,8 @@ jobs:
         with:
           enablement: true
 
-      - name: Build preview
-        run: npm run build:preview
+      - name: Build production
+        run: npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

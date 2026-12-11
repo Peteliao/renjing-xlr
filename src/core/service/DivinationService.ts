@@ -19,6 +19,8 @@ export interface DivineRequest {
   saveQuestion?: boolean;
   /** 页面销毁、切后台或用户点击取消 */
   signal?: AbortSignal;
+  /** 采集完成、进入持久化写入前触发；此后取消不再中止 */
+  onPersistStart?: () => void;
 }
 
 export interface DivineOutcome {
@@ -93,6 +95,9 @@ export class DivinationService {
 
       if (req.signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
+      // 取消边界：采集完成提交前取消不入库；进入持久化写入后不再中止。
+      // 调用方据此禁用取消按钮，写入阶段即使 signal 被 abort 也照常落盘。
+      req.onPersistStart?.();
       try {
         await this.store.save(record);
         return { record, saved: true };

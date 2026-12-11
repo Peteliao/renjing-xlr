@@ -18,6 +18,7 @@ const {
   interaction,
   phase,
   running,
+  persisting,
   record,
   saved,
   saveError,
@@ -186,6 +187,7 @@ onBeforeUnmount(() => {
       <CollectStage
         v-else-if="phase === 'collecting'"
         :skipped="skipped"
+        :persisting="persisting"
         @skip="skipAnimation"
         @cancel="cancel"
       />

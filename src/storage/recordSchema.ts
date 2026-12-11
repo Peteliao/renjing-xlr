@@ -1,4 +1,6 @@
 import type { ProviderReport, ProviderStatus, EntropyReport } from "../core/entropy/types";
+import { lunarOfWallClock } from "../core/calendar/lunarOf";
+import { shichenOf } from "../core/calendar/shichen";
 import { chant, chantByTime } from "../core/divination/chant";
 import type { DayBoundary, DivinationRecord, LunarSnapshot, RecordBase } from "../types/domain";
 
@@ -54,6 +56,44 @@ function asAnchor(value: unknown): string {
   return value;
 }
 
+/**
+ * 纯函数：把 UTC anchor 还原为记录所在时区的壁钟日期与小时（hourCycle: h23），
+ * 再按 record.dayBoundary 重算农历与时辰，用于导入记录的交叉核验。
+ * 宿主 Intl 不认识该时区而抛 RangeError 时返回 undefined，由调用方跳过重算。
+ */
+export function lunarFromAnchor(
+  anchor: string,
+  timezone: string,
+  dayBoundary: DayBoundary,
+): LunarSnapshot | undefined {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hourCycle: "h23",
+      calendar: "gregory",
+      numberingSystem: "latn",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+    }).formatToParts(new Date(anchor));
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+  const numberPart = (type: string): number => {
+    const value = parts.find((part) => part.type === type)?.value;
+    return value === undefined ? Number.NaN : Number(value);
+  };
+  const year = numberPart("year");
+  const month = numberPart("month");
+  const day = numberPart("day");
+  const hour = numberPart("hour");
+  if (![year, month, day, hour].every(Number.isInteger) || hour < 0 || hour > 23) return undefined;
+  return { ...lunarOfWallClock(year, month, day, hour, dayBoundary), shichen: shichenOf(hour) };
+}
+
 function parseEntropy(value: unknown): EntropyReport {
   const src = asObject(value, "entropy");
   if (!Array.isArray(src.providers) || src.providers.length > 16) {
@@ -81,7 +121,7 @@ function parseEntropy(value: unknown): EntropyReport {
 
 /**
  * 写入与导入共用的校验：只按白名单字段重建对象，不合并原始 JSON，
- * 再用 inputs 复算 chant()、用 lunar 复算 timePalaces。
+ * 再用 anchor/timezone/dayBoundary 复算 lunar、用 inputs 复算 chant()、用 lunar 复算 timePalaces。
  */
 export function validateRecord(raw: unknown): DivinationRecord {
   const src = asObject(raw, "record");
@@ -109,6 +149,17 @@ export function validateRecord(raw: unknown): DivinationRecord {
     day: asInt(lunarSrc.day, "lunar.day", 1, 30),
     shichen: asInt(lunarSrc.shichen, "lunar.shichen", 1, 12),
   };
+
+  // 时间锚点交叉核验：记录时区下还原的壁钟日期/小时 + 换日口径必须与 lunar 一致。
+  // 未知时区（Intl RangeError）跳过本项重算，timePalaces 仍按 record.lunar 复核。
+  const byAnchor = lunarFromAnchor(anchor, timezone, dayBoundary);
+  if (byAnchor) {
+    for (const field of ["year", "month", "isLeap", "day", "shichen"] as const) {
+      if (lunar[field] !== byAnchor[field]) {
+        fail(`lunar.${field} 与 anchor/timezone/dayBoundary 复算不一致`);
+      }
+    }
+  }
 
   const mode = src.mode;
   if (mode !== "time" && mode !== "numbers") fail('mode 必须为 "time" 或 "numbers"');

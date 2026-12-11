@@ -22,14 +22,24 @@ function normalizeBase(raw: string | undefined): string {
 function swSource(version: string, base: string, precache: readonly string[]): string {
   return `const BASE = ${JSON.stringify(base)};
 const CACHE = "xiaoliuren-${version}";
+const STAGING = CACHE + "-installing";
 const PRECACHE = ${JSON.stringify(precache, null, 2)};
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => Promise.allSettled(PRECACHE.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting()),
+    caches.open(STAGING).then(async (cache) => {
+      const results = await Promise.allSettled(PRECACHE.map((url) => cache.add(url)));
+      if (results.some((result) => result.status === "rejected")) {
+        // 任一资源缓存失败即拒绝安装：暂存缓存不参与 fetch，已有完好版本原样保留。
+        await caches.delete(STAGING);
+        throw new Error("precache failed");
+      }
+      const target = await caches.open(CACHE);
+      const keys = await cache.keys();
+      await Promise.all(keys.map(async (request) => target.put(request, await cache.match(request))));
+      await caches.delete(STAGING);
+      await self.skipWaiting();
+    }),
   );
 });
 
@@ -65,7 +75,10 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => {
-      const network = fetch(request)
+      if (cached) return cached;
+      // 非导航请求（JS/CSS/图标等）离线且未命中：只能返回网络错误，
+      // 严禁把 index.html 当作脚本/样式返回（会造成 MIME 错配与静默白屏）。
+      return fetch(request)
         .then((response) => {
           if (response.ok && response.type === "basic") {
             const copy = response.clone();
@@ -73,8 +86,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => cached ?? caches.match(BASE + "index.html"));
-      return cached ?? network;
+        .catch(() => Response.error());
     }),
   );
 });

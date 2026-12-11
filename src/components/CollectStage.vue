@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ skipped: boolean }>();
+defineProps<{ skipped: boolean; persisting: boolean }>();
 
 const emit = defineEmits<{ skip: []; cancel: [] }>();
 </script>
@@ -30,12 +30,14 @@ const emit = defineEmits<{ skip: []; cancel: [] }>();
       >
         跳过动画
       </button>
+      <!-- 采集完成提交前取消不入库；进入持久化写入后不再中止，按钮禁用。 -->
       <button
         class="button"
         type="button"
+        :disabled="persisting"
         @click="emit('cancel')"
       >
-        取消本次起课
+        {{ persisting ? "正在写入，不可取消" : "取消本次起课" }}
       </button>
     </div>
   </section>

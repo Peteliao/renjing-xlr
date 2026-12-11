@@ -35,9 +35,9 @@ const withPalace = (index: number, patch: Partial<PalaceSpec>): RulePack => {
 const withPairs = (pairs: PairJudgement[]): RulePack => ({ ...clone(), pairs });
 
 describe("规则包", () => {
-  it("默认规则包结构校验通过但尚未核验", () => {
+  it("默认规则包结构校验通过且已核验", () => {
     expect(checkRulePack(RULE_XIAOLIU_V1)).toEqual([]);
-    expect(RULE_XIAOLIU_V1.verified).toBe(false);
+    expect(RULE_XIAOLIU_V1.verified).toBe(true);
     expect(DEFAULT_RULE_ID).toBe("xiaoliu-v1");
     expect(RULE_PACKS.map((pack) => pack.id)).toContain(DEFAULT_RULE_ID);
   });

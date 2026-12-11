@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chant } from "../../src/core/divination/chant";
+import { chant, chantByTime } from "../../src/core/divination/chant";
 import {
+  lunarFromAnchor,
   QUESTION_MAX_LENGTH,
   RecordValidationError,
   validateRecord,
 } from "../../src/storage/recordSchema";
+import type { DayBoundary, DivinationRecord } from "../../src/types/domain";
 import { baseEntropyRecord, baseManualRecord, baseTimeRecord } from "../helpers/fixtures";
 
 const mutate = (record: unknown, patch: Record<string, unknown>): unknown => ({
@@ -15,6 +17,20 @@ const mutate = (record: unknown, patch: Record<string, unknown>): unknown => ({
 function rejects(raw: unknown, pattern: RegExp): void {
   expect(() => validateRecord(raw)).toThrow(RecordValidationError);
   expect(() => validateRecord(raw)).toThrow(pattern);
+}
+
+/** 用纯函数自建自洽的时间起课记录，保证被拒原因确实是交叉核验而非旧规则。 */
+function timeRecordAt(anchor: string, timezone: string, dayBoundary: DayBoundary): DivinationRecord {
+  const lunar = lunarFromAnchor(anchor, timezone, dayBoundary)!;
+  return {
+    ...baseTimeRecord,
+    anchor,
+    timezone,
+    dayBoundary,
+    lunar,
+    inputs: [lunar.month, lunar.day, lunar.shichen],
+    palaces: chantByTime(lunar.month, lunar.day, lunar.shichen),
+  };
 }
 
 describe("validateRecord", () => {
@@ -154,5 +170,61 @@ describe("validateRecord", () => {
     for (const raw of [null, [], "x", 42, undefined]) {
       expect(() => validateRecord(raw)).toThrow(RecordValidationError);
     }
+  });
+
+  it("anchor ↔ lunar 交叉核验：篡改农历字段即便 inputs/palaces 自洽也被拒绝", () => {
+    const valid = timeRecordAt("2024-02-09T16:00:00.000Z", "Asia/Taipei", "00:00");
+    expect(valid.lunar).toMatchObject({ year: 2024, month: 1, day: 1, shichen: 1 });
+    expect(validateRecord(valid)).toEqual(valid);
+
+    for (const patch of [
+      { day: 2 },
+      { month: 2 },
+      { shichen: 2 },
+      { year: 2023 },
+      { isLeap: true },
+    ]) {
+      const lunar = { ...valid.lunar, ...patch };
+      const tampered = {
+        ...valid,
+        lunar,
+        inputs: [lunar.month, lunar.day, lunar.shichen],
+        palaces: chantByTime(lunar.month, lunar.day, lunar.shichen),
+      };
+      rejects(tampered, /复算不一致/);
+    }
+  });
+
+  it("dayBoundary 与 anchor 不匹配时拒绝，23:00 换日边界自洽记录通过", () => {
+    const anchor = "2024-02-09T15:30:00.000Z"; // 台北壁钟 2024-02-09 23:30
+    const at2300 = timeRecordAt(anchor, "Asia/Taipei", "23:00");
+    expect(at2300.lunar).toMatchObject({ year: 2024, month: 1, day: 1, shichen: 1 });
+    expect(validateRecord(at2300)).toEqual(at2300);
+    rejects({ ...at2300, dayBoundary: "00:00" }, /复算不一致/);
+
+    const at0000 = timeRecordAt(anchor, "Asia/Taipei", "00:00");
+    expect(at0000.lunar).toMatchObject({ year: 2023, month: 12, day: 30, shichen: 1 });
+    rejects({ ...at0000, dayBoundary: "23:00" }, /复算不一致/);
+  });
+
+  it("跨夏令时与跨时区记录按壁钟日期小时合法通过", () => {
+    // 纽约春令时跳过 02:00，07:00Z 的壁钟是 03:00 EDT → 寅时（shichen 3）
+    const dstAnchor = "2024-03-10T07:00:00.000Z";
+    expect(lunarFromAnchor(dstAnchor, "America/New_York", "00:00")?.shichen).toBe(3);
+    const dst = timeRecordAt(dstAnchor, "America/New_York", "00:00");
+    expect(validateRecord(dst)).toEqual(dst);
+
+    // 尼泊尔 +05:45，18:15Z 的壁钟恰为次日 00:00 → 子时（shichen 1）
+    const nepalAnchor = "2024-02-09T18:15:00.000Z";
+    expect(lunarFromAnchor(nepalAnchor, "Asia/Kathmandu", "00:00")?.shichen).toBe(1);
+    const nepal = timeRecordAt(nepalAnchor, "Asia/Kathmandu", "00:00");
+    expect(validateRecord(nepal)).toEqual(nepal);
+  });
+
+  it("未知时区跳过重算，但 timePalaces 仍须与 record.lunar 一致", () => {
+    expect(lunarFromAnchor(baseTimeRecord.anchor, "Not/AZone", "00:00")).toBeUndefined();
+    const manual = { ...baseManualRecord, timezone: "Not/AZone" };
+    expect(validateRecord(manual).timePalaces).toEqual([0, 0, 0]);
+    rejects({ ...manual, timePalaces: [1, 0, 0] }, /timePalaces/);
   });
 });

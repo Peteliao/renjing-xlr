@@ -203,9 +203,40 @@ describe("DivinationService 取消与降级", () => {
     expect(backend.records.size).toBe(0);
   });
 
+  it("进入持久化后取消不再中止，onPersistStart 先于写入触发", async () => {
+    const controller = new AbortController();
+    const events: string[] = [];
+    const inner = new MemoryBackend();
+    const backend: HistoryBackend = {
+      put: async (record) => {
+        events.push("put");
+        controller.abort(); // 写入阶段被外部取消，不应再中止
+        await inner.put(record);
+      },
+      putMany: (records) => inner.putMany(records),
+      get: (id) => inner.get(id),
+      getAll: () => inner.getAll(),
+      delete: (id) => inner.delete(id),
+    };
+    const { service } = makeService(CLOCK, new HistoryStore({ backend }));
+
+    const outcome = await service.divine({
+      mode: "time",
+      signal: controller.signal,
+      onPersistStart: () => events.push("persist"),
+    });
+
+    expect(events).toEqual(["persist", "put"]);
+    expect(outcome.saved).toBe(true);
+    expect(await inner.get(outcome.record.id)).toEqual(outcome.record);
+  });
+
   it("存储异常不阻断结果呈现", async () => {
     const failing: HistoryBackend = {
       put: async () => {
+        throw new Error("disk full");
+      },
+      putMany: async () => {
         throw new Error("disk full");
       },
       get: async () => undefined,
