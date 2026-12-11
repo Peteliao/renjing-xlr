@@ -2,7 +2,8 @@ import { CryptoProvider } from "./CryptoProvider";
 import { abortError } from "./errors";
 import type { CollectOptions, CollectResult, EntropyProvider, ProviderReport } from "./types";
 
-const DEFAULT_TIMEOUT_MS = 1500;
+/** 采集窗口的唯一默认值；服务层不得再写死 1500。 */
+export const DEFAULT_COLLECT_TIMEOUT_MS = 1500;
 const MIN_USED_BYTES = 16;
 
 type Outcome =
@@ -20,8 +21,17 @@ function isUsed(bytes: Uint8Array): boolean {
   return bytes.length >= MIN_USED_BYTES && bytes.some((b) => b !== bytes[0]);
 }
 
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+/** 原因文本只作为展示与审计字段：去控制字符、trim、限长，空值统一兜底。 */
+export function describe(error: unknown): string {
+  let raw: string;
+  try {
+    raw = error instanceof Error ? error.message : String(error);
+  } catch {
+    return "error";
+  }
+  // eslint-disable-next-line no-control-regex -- 目的就是清洗控制字符
+  const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, 200);
+  return clean || "error";
 }
 
 /**
@@ -46,7 +56,7 @@ export class EntropyManager {
     const csprng = await this.crypto.collect(external ?? new AbortController().signal);
     if (external?.aborted) throw abortError();
 
-    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs = opts.timeoutMs ?? DEFAULT_COLLECT_TIMEOUT_MS;
     const internal = new AbortController();
     let releaseGate = (): void => {};
     const gate = new Promise<Outcome>((resolve, reject) => {

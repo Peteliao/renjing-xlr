@@ -11,6 +11,7 @@ import {
   lunarFromAnchor,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_RECORDS,
+  validateRecord,
 } from "../../src/storage/recordSchema";
 import type { DivinationRecord } from "../../src/types/domain";
 import {
@@ -281,5 +282,50 @@ describe("HistoryStore", () => {
 
     await store.remove(baseTimeRecord.id);
     expect(await store.get(baseTimeRecord.id)).toBeUndefined();
+  });
+
+  it("三种起课模式经 save 校验后可 JSON 往返", async () => {
+    const store = newStore();
+    for (const record of [baseTimeRecord, baseManualRecord, baseEntropyRecord]) {
+      await store.save(record);
+    }
+    const records = await store.list();
+    expect(records).toHaveLength(3);
+    for (const record of records) {
+      expect(validateRecord(JSON.parse(JSON.stringify(record)))).toEqual(record);
+    }
+  });
+
+  it("导入记录带轻量来源标记，本地记录无标记且备份保留", async () => {
+    const store = newStore();
+    await store.save(baseTimeRecord);
+    const summary = await store.importJSON(envelope([baseTimeRecord, baseManualRecord]));
+
+    expect(summary.imported).toBe(1);
+    expect((await store.get(baseTimeRecord.id))?.imported).toBeUndefined();
+    expect((await store.get(baseManualRecord.id))?.imported).toBe(true);
+
+    const backup = JSON.parse(await store.exportJSON()) as ExportEnvelope;
+    const target = newStore();
+    await target.importJSON(JSON.stringify(backup));
+    expect((await target.get(baseManualRecord.id))?.imported).toBe(true);
+  });
+
+  it("大批量试算分段汇报进度", async () => {
+    const store = newStore();
+    const records = Array.from({ length: 450 }, (_, index) => ({
+      ...baseManualRecord,
+      id: `bulk-${index}`,
+    }));
+    const seen: { processed: number; total: number }[] = [];
+
+    const plan = await store.previewImport(envelope(records), {
+      yieldEvery: 200,
+      onProgress: (progress) => seen.push(progress),
+    });
+
+    expect(plan.summary.imported).toBe(450);
+    expect(seen.map((progress) => progress.processed)).toEqual([200, 400, 450]);
+    expect(seen.every((progress) => progress.total === 450)).toBe(true);
   });
 });

@@ -26,6 +26,8 @@ export interface RecordBase {
   timePalaces?: [number, number, number];
   entropy?: EntropyReport;
   question?: string;
+  /** 仅由导入流程写入的轻量来源标记；导出备份时保留。 */
+  imported?: true;
 }
 
 export type DivinationRecord =

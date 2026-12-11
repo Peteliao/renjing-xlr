@@ -1,11 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { EntropyManager } from "../../src/core/entropy/EntropyManager";
+import {
+  DEFAULT_COLLECT_TIMEOUT_MS,
+  describe as describeError,
+  EntropyManager,
+} from "../../src/core/entropy/EntropyManager";
 import { CryptoUnavailableError } from "../../src/core/entropy/errors";
 import { constant, FakeProvider, hanging, varied } from "../helpers/fixtures";
 
 const cryptoOk = (): FakeProvider => new FakeProvider("crypto", async () => varied(32));
 
 describe("EntropyManager", () => {
+  it("默认采集窗口只有单一常量来源", () => {
+    expect(DEFAULT_COLLECT_TIMEOUT_MS).toBe(1500);
+  });
+
+  it("错误原因去控制字符、trim、截断，空值或异常字符串兜底为 error", async () => {
+    const manager = new EntropyManager({
+      crypto: cryptoOk(),
+      auxiliary: [
+        new FakeProvider("bad", async () => {
+          throw new Error(` \u0000boom\n${"x".repeat(300)}`);
+        }),
+      ],
+    });
+    const reason = (await manager.collect()).report.providers[1].reason;
+    expect(reason).toHaveLength(200);
+    expect(reason?.startsWith("boom")).toBe(true);
+    // eslint-disable-next-line no-control-regex -- 断言清洗结果
+    expect(reason).not.toMatch(/[\u0000-\u001f\u007f]/);
+    expect(describeError(new Error(" \n "))).toBe("error");
+    expect(describeError(Object.create(null))).toBe("error");
+  });
+
   it("汇总各源状态，used 的辅助源进入混合列表", async () => {
     const manager = new EntropyManager({
       crypto: cryptoOk(),

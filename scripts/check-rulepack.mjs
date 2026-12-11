@@ -3,8 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const allowUnverified = process.argv.includes("--allow-unverified");
+const here = fileURLToPath(import.meta.url);
+const root = resolve(dirname(here), "..");
 
 function resolveSpec(fromFile, spec) {
   const base = resolve(dirname(fromFile), spec);
@@ -35,23 +35,27 @@ const RELATIVE_SPEC = /(?:from|import)\s*["'](\.[^"']*)["']/g;
 /** 把 TS 源码图转成 data: URL 模块图，便于在 Node < 22.18 上直接加载工程源码。 */
 function prepare(entry) {
   const files = new Map();
-  const queue = [resolve(entry)];
-  while (queue.length > 0) {
-    const abs = queue.shift();
-    if (files.has(abs)) continue;
+  const visiting = new Set();
+
+  // DFS 后序：同层依赖（v1.1 复用 v1）也能保证依赖先于引用者生成 URL。
+  function visit(abs) {
+    if (files.has(abs) || visiting.has(abs)) return;
+    visiting.add(abs);
     const code = transpile(abs);
     const deps = new Map();
     for (const match of code.matchAll(RELATIVE_SPEC)) {
       const target = resolveSpec(abs, match[1]);
       deps.set(match[1], target);
-      queue.push(target);
+      visit(target);
     }
+    visiting.delete(abs);
     files.set(abs, { code, deps });
   }
 
+  visit(resolve(entry));
+
   const urls = new Map();
-  // BFS 入队顺序保证父节点在前，反向遍历即为依赖在前的拓扑序
-  for (const [abs, info] of [...files].reverse()) {
+  for (const [abs, info] of files) {
     let code = info.code;
     for (const [spec, target] of info.deps) {
       const url = urls.get(target);
@@ -69,62 +73,74 @@ async function loadTs(entry) {
   return import(urls.get(abs));
 }
 
-const failures = [];
-
-function report(label, issues) {
-  if (issues.length === 0) {
-    console.log(`  ✓ ${label}`);
-    return;
-  }
-  failures.push(label);
-  console.log(`  ✗ ${label}`);
-  for (const issue of issues) console.log(`      ${issue}`);
-}
-
-const rules = await loadTs(join(root, "src/core/divination/rules.ts"));
-const { RULE_PACKS, DEFAULT_RULE_ID, checkRulePack } = rules;
-
-if (!Array.isArray(RULE_PACKS) || typeof checkRulePack !== "function") {
-  console.error("rules.ts 未导出 RULE_PACKS / checkRulePack");
-  process.exit(2);
-}
-
-console.log("规则包结构校验：");
-for (const pack of RULE_PACKS) {
-  report(`RULE_PACKS 中的 ${String(pack?.id)}`, checkRulePack(pack));
-}
-
-const rulepackDir = join(root, "rulepacks");
-for (const file of readdirSync(rulepackDir).filter((name) => name.endsWith(".ts"))) {
-  const abs = join(rulepackDir, file);
-  const mod = await loadTs(abs);
-  for (const [name, value] of Object.entries(mod)) {
-    if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.palaces)) {
-      continue;
+/**
+ * 规则包核验闸门：CI 命令行与 Vite buildStart 共用同一份实现。
+ * 返回默认规则包元数据，供 dist/build-info.json 使用；失败项以数组返回，不直接退出进程。
+ */
+export async function verifyRulePacks(options = {}) {
+  const { allowUnverified = false, log = () => {} } = options;
+  const failures = [];
+  const report = (label, issues) => {
+    if (issues.length === 0) {
+      log(`  ✓ ${label}`);
+      return;
     }
-    report(`${file} 导出的 ${name}`, checkRulePack(value));
-  }
-}
+    failures.push(`${label}: ${issues.join("；")}`);
+    log(`  ✗ ${label}`);
+    for (const issue of issues) log(`      ${issue}`);
+  };
 
-console.log(allowUnverified ? "生产发布闸门（预览模式：允许未核验）" : "生产发布闸门：");
-const defaultPack = RULE_PACKS.find((pack) => pack?.id === DEFAULT_RULE_ID);
-if (!defaultPack) {
-  failures.push("默认规则包缺失");
-  console.log(`  ✗ 默认规则包 ${String(DEFAULT_RULE_ID)} 未在 RULE_PACKS 中注册`);
-} else if (defaultPack.verified !== true) {
-  if (allowUnverified) {
-    console.log(`  ! 默认规则包 ${defaultPack.id} 的 verified !== true；预览模式放行，产物不得发布`);
+  const rules = await loadTs(join(root, "src/core/divination/rules.ts"));
+  const { RULE_PACKS, DEFAULT_RULE_ID, checkRulePack } = rules;
+
+  if (!Array.isArray(RULE_PACKS) || typeof checkRulePack !== "function") {
+    throw new Error("rules.ts 未导出 RULE_PACKS / checkRulePack");
+  }
+
+  log("规则包结构校验：");
+  for (const pack of RULE_PACKS) {
+    report(`RULE_PACKS 中的 ${String(pack?.id)}`, checkRulePack(pack));
+  }
+
+  const rulepackDir = join(root, "rulepacks");
+  for (const file of readdirSync(rulepackDir).filter((name) => name.endsWith(".ts"))) {
+    const abs = join(rulepackDir, file);
+    const mod = await loadTs(abs);
+    for (const [name, value] of Object.entries(mod)) {
+      if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.palaces)) {
+        continue;
+      }
+      report(`${file} 导出的 ${name}`, checkRulePack(value));
+    }
+  }
+
+  log(allowUnverified ? "生产发布闸门（预览模式：允许未核验）" : "生产发布闸门：");
+  const defaultPack = RULE_PACKS.find((pack) => pack?.id === DEFAULT_RULE_ID);
+  const verified = defaultPack?.verified === true;
+  if (!defaultPack) {
+    failures.push("默认规则包缺失");
+    log(`  ✗ 默认规则包 ${String(DEFAULT_RULE_ID)} 未在 RULE_PACKS 中注册`);
+  } else if (!verified) {
+    if (allowUnverified) {
+      log(`  ! 默认规则包 ${defaultPack.id} 的 verified !== true；预览模式放行，产物不得发布`);
+    } else {
+      failures.push("默认规则包未核验");
+      log(`  ✗ 默认规则包 ${defaultPack.id} 的 verified !== true，生产构建被拦截`);
+    }
   } else {
-    failures.push("默认规则包未核验");
-    console.log(`  ✗ 默认规则包 ${defaultPack.id} 的 verified !== true，生产构建被拦截`);
+    log(`  ✓ 默认规则包 ${defaultPack.id} 已核验`);
   }
-} else {
-  console.log(`  ✓ 默认规则包 ${defaultPack.id} 已核验`);
+
+  return { failures, ruleId: String(DEFAULT_RULE_ID), verified, allowUnverified };
 }
 
-if (failures.length > 0) {
-  console.error(`\n规则包闸门未通过（${failures.length} 项）：${failures.join("、")}`);
-  process.exit(1);
+const isCli = process.argv[1] !== undefined && resolve(process.argv[1]) === here;
+if (isCli) {
+  const allowUnverified = process.argv.includes("--allow-unverified");
+  const result = await verifyRulePacks({ allowUnverified, log: console.log });
+  if (result.failures.length > 0) {
+    console.error(`\n规则包闸门未通过（${result.failures.length} 项）：${result.failures.join("、")}`);
+    process.exit(1);
+  }
+  console.log("\n规则包闸门通过");
 }
-
-console.log("\n规则包闸门通过");

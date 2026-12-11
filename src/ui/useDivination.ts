@@ -5,7 +5,12 @@ import { EntropyManager } from "../core/entropy/EntropyManager";
 import { InteractionProvider } from "../core/entropy/InteractionProvider";
 import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
 import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
-import { HistoryStore, type ImportPlan, type ImportSummary } from "../storage/HistoryStore";
+import {
+  HistoryStore,
+  type ImportPlan,
+  type ImportProgress,
+  type ImportSummary,
+} from "../storage/HistoryStore";
 import type { DayBoundary, DivinationRecord } from "../types/domain";
 import { handPlan, stepIntervalMs, type HandStep } from "./handPath";
 
@@ -210,8 +215,11 @@ export function useDivination() {
     return store.exportJSON();
   }
 
-  function previewImport(text: string): Promise<ImportPlan> {
-    return store.previewImport(text);
+  function previewImport(
+    text: string,
+    onProgress?: (progress: ImportProgress) => void,
+  ): Promise<ImportPlan> {
+    return store.previewImport(text, { onProgress });
   }
 
   async function confirmImport(plan: ImportPlan): Promise<ImportSummary> {

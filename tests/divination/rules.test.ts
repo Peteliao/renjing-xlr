@@ -5,12 +5,14 @@ import {
   checkRulePack,
   COLOR_TYPES,
   DEFAULT_RULE_ID,
+  DEFAULT_RULE_PACK,
   DIRECTIONS,
   ELEMENT_AXES,
   expectedElementRelation,
   findRulePack,
   RULE_PACKS,
   RULE_XIAOLIU_V1,
+  RULE_XIAOLIU_V11,
   type Auspice,
   type ColorType,
   type Direction,
@@ -38,8 +40,9 @@ describe("规则包", () => {
   it("默认规则包结构校验通过且已核验", () => {
     expect(checkRulePack(RULE_XIAOLIU_V1)).toEqual([]);
     expect(RULE_XIAOLIU_V1.verified).toBe(true);
-    expect(DEFAULT_RULE_ID).toBe("xiaoliu-v1");
-    expect(RULE_PACKS.map((pack) => pack.id)).toContain(DEFAULT_RULE_ID);
+    expect(DEFAULT_RULE_ID).toBe("xiaoliu-v1.1");
+    expect(DEFAULT_RULE_PACK.id).toBe(DEFAULT_RULE_ID);
+    expect(RULE_PACKS.map((pack) => pack.id)).toEqual(["xiaoliu-v1", "xiaoliu-v1.1"]);
   });
 
   it("六宫名称与下标固定", () => {
@@ -56,6 +59,45 @@ describe("规则包", () => {
   it("findRulePack 按 id 查找，未知 id 返回 undefined", () => {
     expect(findRulePack("xiaoliu-v1")).toBe(RULE_XIAOLIU_V1);
     expect(findRulePack("unknown-pack")).toBeUndefined();
+  });
+});
+
+describe("规则包版本演进", () => {
+  it("xiaoliu-v1 作为只读历史兼容包继续可解析", () => {
+    expect(findRulePack("xiaoliu-v1")).toBe(RULE_XIAOLIU_V1);
+    expect(checkRulePack(RULE_XIAOLIU_V1)).toEqual([]);
+    expect(RULE_XIAOLIU_V1.pairs.some((pair) => pair.dynamicHint === "旺势如虹")).toBe(true);
+  });
+
+  it("xiaoliu-v1.1 默认启用、结构合法且已核验", () => {
+    expect(findRulePack(DEFAULT_RULE_ID)).toBe(RULE_XIAOLIU_V11);
+    expect(checkRulePack(RULE_XIAOLIU_V11)).toEqual([]);
+    expect(RULE_XIAOLIU_V11.verified).toBe(true);
+  });
+
+  it("v1.1 的 dynamicHint 由五行自动推导且只用固定措辞", () => {
+    const fixed = new Set(["过程生归宿", "归宿生过程", "过程制归宿", "归宿制过程", "同气比和"]);
+    for (const pair of RULE_XIAOLIU_V11.pairs) {
+      const from = RULE_XIAOLIU_V11.palaces[pair.from];
+      const to = RULE_XIAOLIU_V11.palaces[pair.to];
+      expect(pair.elementRelation).toBe(expectedElementRelation(from.element, to.element));
+      expect(fixed.has(pair.dynamicHint)).toBe(true);
+    }
+    expect(RULE_XIAOLIU_V11.pairs.find((pair) => pair.from === 2 && pair.to === 2)?.dynamicHint).toBe("同气比和");
+    expect(RULE_XIAOLIU_V11.pairs.find((pair) => pair.from === 0 && pair.to === 3)?.dynamicHint).toBe("归宿制过程");
+  });
+
+  it("v1.1 的财物/健康叙述改为客观之象，不保留指令式措辞", () => {
+    const texts = [
+      ...RULE_XIAOLIU_V11.pairs.map((pair) => pair.verdict),
+      ...RULE_XIAOLIU_V11.palaces.flatMap((palace) => [
+        palace.dimensions.wealth,
+        palace.dimensions.wellbeing,
+      ]),
+    ];
+    expect(texts.filter((text) => text.includes("传统上多作"))).toHaveLength(16);
+    expect(texts.join(" ")).not.toContain("建议再缓一缓");
+    expect(texts.join(" ")).not.toContain("先打七折看待");
   });
 });
 

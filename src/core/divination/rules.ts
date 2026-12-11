@@ -1,4 +1,5 @@
 import { XIAOLIU_V1 } from "../../../rulepacks/xiaoliu-v1";
+import { XIAOLIU_V11 } from "../../../rulepacks/xiaoliu-v1.1";
 import { PALACES, type PalaceIndex } from "./palaces";
 
 export type ElementType = "木" | "水" | "火" | "金" | "土";
@@ -109,11 +110,14 @@ export function expectedElementRelation(from: ElementType, to: ElementType): str
   return `${to}克${from}`;
 }
 
+/** v1 只读冻结，继续解析历史记录；v1.1 是默认启用的当前版本。 */
 export const RULE_XIAOLIU_V1: RulePack = XIAOLIU_V1;
+export const RULE_XIAOLIU_V11: RulePack = XIAOLIU_V11;
 
-export const RULE_PACKS: readonly RulePack[] = [RULE_XIAOLIU_V1];
+export const RULE_PACKS: readonly RulePack[] = [RULE_XIAOLIU_V1, RULE_XIAOLIU_V11];
 
-export const DEFAULT_RULE_ID = RULE_XIAOLIU_V1.id;
+export const DEFAULT_RULE_PACK: RulePack = RULE_XIAOLIU_V11;
+export const DEFAULT_RULE_ID = DEFAULT_RULE_PACK.id;
 
 export function findRulePack(id: string): RulePack | undefined {
   return RULE_PACKS.find((pack) => pack.id === id);

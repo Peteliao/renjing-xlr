@@ -46,7 +46,18 @@ export interface ImportPlan {
   accepted: DivinationRecord[];
 }
 
-export const APP_VERSION = "0.1.0";
+export interface ImportProgress {
+  processed: number;
+  total: number;
+}
+
+export interface ImportOptions {
+  /** 每处理一段即向 UI 汇报进度，同时让出事件循环避免长任务卡界面。 */
+  onProgress?: (progress: ImportProgress) => void;
+  yieldEvery?: number;
+}
+
+export const APP_VERSION = __APP_VERSION__;
 
 export class ImportError extends Error {
   override readonly name = "ImportError";
@@ -184,7 +195,7 @@ export class HistoryStore {
    * 纯试算：只做解析、校验、去重与统计，绝不写入。
    * 整包拒绝仅限信封、解析、体积与条数问题；单条记录不合格时记入 rejected。
    */
-  async previewImport(text: string): Promise<ImportPlan> {
+  async previewImport(text: string, options: ImportOptions = {}): Promise<ImportPlan> {
     if (typeof text !== "string") throw new ImportError("导入内容必须是字符串");
     if (text.length > MAX_IMPORT_BYTES) {
       throw new ImportError(`导入文件超过 ${MAX_IMPORT_BYTES} 字节上限`);
@@ -218,10 +229,17 @@ export class HistoryStore {
     };
     const accepted: DivinationRecord[] = [];
     const seen = new Set<string>();
+    const total = envelope.records.length;
+    const yieldEvery = Math.max(1, options.yieldEvery ?? 200);
     // 去重基于写入前的当前列表，不边写边查；同 id 冲突保留本地记录。
     const existingIds = new Set((await this.backend.getAll()).map((record) => record.id));
 
     for (const [index, raw] of envelope.records.entries()) {
+      if (index > 0 && index % yieldEvery === 0) {
+        options.onProgress?.({ processed: index, total });
+        // 让出主线程：大包裹导入时仍可渲染进度、响应取消与滚动。
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
       const report = inspectRecord(raw);
       if (!report.record) {
         const rawId = (raw as { id?: unknown } | null)?.id;
@@ -248,9 +266,10 @@ export class HistoryStore {
         continue;
       }
       existingIds.add(record.id);
-      accepted.push(record);
+      accepted.push({ ...record, imported: true });
       if (report.timezoneUnverified) summary.timezoneUnverified += 1;
     }
+    options.onProgress?.({ processed: total, total });
 
     summary.imported = accepted.length;
     return { summary, accepted };

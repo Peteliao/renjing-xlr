@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chant, chantByTime } from "../../src/core/divination/chant";
 import {
   inspectRecord,
@@ -246,5 +246,50 @@ describe("validateRecord", () => {
     const rejected = inspectRecord({ ...manual, timePalaces: [1, 0, 0] });
     expect(rejected.record).toBeUndefined();
     expect(rejected.timezoneUnverified).toBe(true);
+  });
+
+  it("意外格式化结果同样标为未核验，不依赖时区是否被 Intl 识别", () => {
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "formatToParts")
+      .mockReturnValue([] as unknown as Intl.DateTimeFormatPart[]);
+    try {
+      const manual = { ...baseManualRecord, timezone: "Etc/UTC" };
+      const report = inspectRecord(manual);
+      expect(report.record).toEqual(manual);
+      expect(report.timezoneUnverified).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("全起课模式与异常状态记录 JSON 往返仍通过校验", () => {
+    const at2300 = timeRecordAt("2024-02-09T15:30:00.000Z", "Asia/Taipei", "23:00");
+    const records: DivinationRecord[] = [
+      baseTimeRecord,
+      baseManualRecord,
+      baseEntropyRecord,
+      { ...baseManualRecord, timezone: "Not/AZone", question: "导入", imported: true },
+      { ...at2300, ruleId: "xiaoliu-v1", imported: true },
+    ];
+    for (const record of records) {
+      expect(validateRecord(JSON.parse(JSON.stringify(record)))).toEqual(record);
+    }
+  });
+
+  it("fallback 必须与非 crypto 辅助源 used 状态一致", () => {
+    const providers = baseEntropyRecord.entropy?.providers ?? [];
+    const withAuxUsed = [...providers, { name: "interaction", status: "used" as const, bytes: 20 }];
+    rejects(
+      mutate(baseEntropyRecord, { entropy: { providers: withAuxUsed, fallback: true } }),
+      /fallback/,
+    );
+    rejects(
+      mutate(baseEntropyRecord, { entropy: { providers: providers.slice(0, 1), fallback: false } }),
+      /fallback/,
+    );
+    const valid = validateRecord(
+      mutate(baseEntropyRecord, { entropy: { providers: withAuxUsed, fallback: false } }),
+    );
+    expect(valid.entropy?.fallback).toBe(false);
   });
 });

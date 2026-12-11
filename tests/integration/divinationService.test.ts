@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { chant, chantByTime } from "../../src/core/divination/chant";
 import { EntropyManager } from "../../src/core/entropy/EntropyManager";
 import type { CollectOptions } from "../../src/core/entropy/types";
+import { DEFAULT_RULE_ID } from "../../src/core/divination/rules";
 import { DivinationService } from "../../src/core/service/DivinationService";
 import { HistoryStore, type HistoryBackend } from "../../src/storage/HistoryStore";
 import { FakeProvider, fixedClock, hanging, MemoryBackend, varied } from "../helpers/fixtures";
@@ -46,7 +47,7 @@ describe("DivinationService 时间起课", () => {
     expect(record).toMatchObject({
       schemaVersion: 2,
       mode: "time",
-      ruleId: "xiaoliu-v1",
+      ruleId: DEFAULT_RULE_ID,
       dayBoundary: "00:00",
       anchor: CLOCK,
       timezone: "UTC",

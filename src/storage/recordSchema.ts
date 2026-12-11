@@ -67,9 +67,33 @@ export function isTimeZoneRecognized(timezone: string): boolean {
   }
 }
 
-/** 记录的原时区在当前设备无法核验时间依据时的固定提示。 */
+/** 记录的时间依据无法还原时的固定提示：明确说明农历交叉核验已跳过。 */
 export function timezoneUnverifiedText(timezone: string): string {
-  return `原时区 ${timezone} 在当前设备无法核验时间依据`;
+  return `原时区 ${timezone} 在当前设备无法核验时间依据，已跳过农历交叉核验`;
+}
+
+const FORMATTER_CACHE_LIMIT = 256;
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timezone: string): Intl.DateTimeFormat {
+  const cached = formatterCache.get(timezone);
+  if (cached) return cached;
+  const created = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    hourCycle: "h23",
+    calendar: "gregory",
+    numberingSystem: "latn",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+  });
+  if (formatterCache.size >= FORMATTER_CACHE_LIMIT) {
+    const oldest = formatterCache.keys().next().value;
+    if (oldest !== undefined) formatterCache.delete(oldest);
+  }
+  formatterCache.set(timezone, created);
+  return created;
 }
 
 /**
@@ -84,16 +108,7 @@ export function lunarFromAnchor(
 ): LunarSnapshot | undefined {
   let parts: Intl.DateTimeFormatPart[];
   try {
-    parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      hourCycle: "h23",
-      calendar: "gregory",
-      numberingSystem: "latn",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-    }).formatToParts(new Date(anchor));
+    parts = formatterFor(timezone).formatToParts(new Date(anchor));
   } catch (error) {
     if (error instanceof RangeError) return undefined;
     throw error;
@@ -132,13 +147,20 @@ function parseEntropy(value: unknown): EntropyReport {
     return report;
   });
   if (typeof src.fallback !== "boolean") fail("entropy.fallback 必须是布尔值");
+  // fallback 表示「没有非 crypto 辅助源参与」：与 providers 中 used 状态必须一致。
+  const auxiliaryUsed = providers.some(
+    (provider) => provider.name !== "crypto" && provider.status === "used",
+  );
+  if (src.fallback === auxiliaryUsed) {
+    fail("entropy.fallback 与辅助源 used 状态不一致");
+  }
   return { providers, fallback: src.fallback };
 }
 
 export interface RecordValidationReport {
   record?: DivinationRecord;
   reason?: string;
-  /** 原时区无法识别：时间锚点与 lunar 的交叉核验已跳过，不能视为完全核验。 */
+  /** lunarFromAnchor 返回 undefined（未知时区或格式化异常）：农历交叉核验已跳过，不能视为完全核验。 */
   timezoneUnverified: boolean;
 }
 
@@ -172,7 +194,7 @@ function validateRecordDetailed(raw: unknown): RecordValidationReport {
     };
 
     // 时间锚点交叉核验：记录时区下还原的壁钟日期/小时 + 换日口径必须与 lunar 一致。
-    // 未知时区（Intl RangeError）跳过本项重算，timePalaces 仍按 record.lunar 复核。
+    // 只要 lunarFromAnchor 返回 undefined（未知时区或意外格式化结果），就明确标为未核验。
     const byAnchor = lunarFromAnchor(anchor, timezone, dayBoundary);
     if (byAnchor) {
       for (const field of ["year", "month", "isLeap", "day", "shichen"] as const) {
@@ -180,7 +202,7 @@ function validateRecordDetailed(raw: unknown): RecordValidationReport {
           fail(`lunar.${field} 与 anchor/timezone/dayBoundary 复算不一致`);
         }
       }
-    } else if (!isTimeZoneRecognized(timezone)) {
+    } else {
       timezoneUnverified = true;
     }
 
@@ -271,6 +293,7 @@ function validateRecordDetailed(raw: unknown): RecordValidationReport {
       lunar,
       inputs,
       palaces,
+      ...(src.imported === true ? { imported: true as const } : {}),
     };
     if (timePalaces) base.timePalaces = timePalaces;
     if (entropy) base.entropy = entropy;

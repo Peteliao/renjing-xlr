@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { ImportPlan, ImportSummary } from "../storage/HistoryStore";
+import type { ImportPlan, ImportProgress, ImportSummary } from "../storage/HistoryStore";
 import type { DivinationRecord } from "../types/domain";
 import {
   filterRecords,
@@ -17,7 +17,7 @@ const props = defineProps<{
   records: DivinationRecord[];
   error?: string;
   exportRecords: () => Promise<string>;
-  previewImport: (text: string) => Promise<ImportPlan>;
+  previewImport: (text: string, onProgress?: (progress: ImportProgress) => void) => Promise<ImportPlan>;
   confirmImport: (plan: ImportPlan) => Promise<ImportSummary>;
 }>();
 
@@ -40,6 +40,7 @@ const palaceOptions: { value: PalaceFilter; label: string }[] = [
 ];
 
 const confirmId = ref<string | undefined>();
+const progress = ref<ImportProgress | undefined>();
 const summary = ref<ImportSummary | undefined>();
 const importError = ref<string | undefined>();
 const busy = ref(false);
@@ -97,17 +98,21 @@ async function onFile(event: Event): Promise<void> {
   summary.value = undefined;
   importError.value = undefined;
   pending.value = undefined;
+  progress.value = undefined;
   try {
     if (file.size > MAX_IMPORT_BYTES) {
       throw new Error(`导入文件超过 ${MAX_IMPORT_BYTES} 字节上限`);
     }
     const text = await file.text();
-    const plan = await props.previewImport(text);
+    const plan = await props.previewImport(text, (value) => {
+      progress.value = value;
+    });
     pending.value = { text, plan };
   } catch (err) {
     importError.value = importErrorText(err);
   } finally {
     busy.value = false;
+    progress.value = undefined;
   }
 }
 
@@ -189,6 +194,14 @@ function cancelPending(): void {
     </div>
 
     <p
+      v-if="busy && progress"
+      class="panel__hint"
+      role="status"
+    >
+      正在校验第 {{ progress.processed }} / {{ progress.total }} 条…
+    </p>
+
+    <p
       v-if="records.length === 0"
       class="history__empty"
     >
@@ -218,6 +231,10 @@ function cancelPending(): void {
           <span class="history__time">{{ wallClock(record).text }}</span>
           <span class="history__palaces">{{ itemTitle(record) }}</span>
           <span class="history__mode">{{ modeLabel(record) }}</span>
+          <span
+            v-if="record.imported"
+            class="history__badge"
+          >来自导入</span>
         </button>
         <div class="history__actions">
           <button
@@ -270,7 +287,7 @@ function cancelPending(): void {
     </div>
 
     <p class="history__note">
-      记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。
+      记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。传统文化娱乐参考，不构成医疗、投资、法律等决策依据。
     </p>
 
     <div
@@ -292,7 +309,7 @@ function cancelPending(): void {
         v-if="pending.plan.summary.timezoneUnverified > 0"
         class="panel__hint"
       >
-        未核验时区 {{ pending.plan.summary.timezoneUnverified }} 条：原时区在当前设备无法核验时间依据，导入后详情会标注。
+        未核验时间依据 {{ pending.plan.summary.timezoneUnverified }} 条：原时区无法核验或农历交叉核验已跳过，导入后详情会标注。
       </p>
       <ul
         v-if="pending.plan.summary.rejected.length > 0"
@@ -306,7 +323,7 @@ function cancelPending(): void {
             （{{ item.id }}）
           </template>：{{ item.reason }}
           <template v-if="item.timezoneUnverified">
-            ；原时区在当前设备无法核验时间依据
+            ；原时区在当前设备无法核验时间依据，已跳过农历交叉核验
           </template>
         </li>
       </ul>
@@ -352,7 +369,7 @@ function cancelPending(): void {
       <p class="import-summary__line">
         导入完成：成功 {{ summary.imported }} 条 / 跳过重复 {{ summary.duplicates }} 条 / 拒绝
         {{ summary.rejected.length }} 条<template v-if="summary.timezoneUnverified > 0">
-          / 未核验时区 {{ summary.timezoneUnverified }} 条
+          / 未核验时间依据 {{ summary.timezoneUnverified }} 条
         </template>
       </p>
       <ul

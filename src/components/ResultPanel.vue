@@ -284,6 +284,13 @@ async function nativeShare(): Promise<void> {
           <dd>{{ record.ruleId }}</dd>
         </div>
         <div
+          v-if="record.imported"
+          class="facts__row"
+        >
+          <dt>来源</dt>
+          <dd>来自导入</dd>
+        </div>
+        <div
           v-if="record.question"
           class="facts__row"
         >
@@ -334,5 +341,9 @@ async function nativeShare(): Promise<void> {
         </ul>
       </div>
     </details>
+
+    <p class="result__disclaimer">
+      传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+    </p>
   </section>
 </template>

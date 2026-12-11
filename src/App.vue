@@ -9,7 +9,7 @@ import ResultPanel from "./components/ResultPanel.vue";
 import SealCard from "./components/SealCard.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
 import { shichenOf } from "./core/calendar/shichen";
-import { RULE_XIAOLIU_V1 } from "./core/divination/rules";
+import { DEFAULT_RULE_PACK } from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
 import { sealJudgement } from "./ui/present";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
@@ -40,7 +40,7 @@ const {
   confirmImport,
 } = useDivination();
 
-const brandMark = `${import.meta.env.BASE_URL}标徽.svg`;
+const brandMark = `${import.meta.env.BASE_URL}brand-mark.svg`;
 const tab = ref<"divine" | "history" | "settings">("divine");
 const mode = ref<DivineMode>("entropy");
 const dayBoundary = ref<DayBoundary>("00:00");
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
         传统文化娱乐参考，不构成医疗、投资、法律等决策依据
       </p>
       <p
-        v-if="!RULE_XIAOLIU_V1.verified"
+        v-if="!DEFAULT_RULE_PACK.verified"
         class="app__warn"
       >
         规则包未核验 · 详见「起课说明」

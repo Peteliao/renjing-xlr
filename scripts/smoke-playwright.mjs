@@ -1,0 +1,120 @@
+// 轻量端到端烟测：严格 CSP 零违规、离线重载后可起课、SW 更新接管。
+// 前置：npm run build && npx playwright install chromium（首次）。
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const port = Number(process.env.SMOKE_PORT ?? 4179);
+const base = `http://127.0.0.1:${port}/`;
+const server = spawn(
+  process.execPath,
+  [join(root, "scripts", "serve-csp.mjs"), String(port), "127.0.0.1"],
+  { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
+);
+let serverLog = "";
+server.stdout.on("data", (chunk) => (serverLog += String(chunk)));
+server.stderr.on("data", (chunk) => (serverLog += String(chunk)));
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(base);
+      if (response.ok) return;
+    } catch {
+      // 服务尚未监听
+    }
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error(`CSP 烟测服务器未就绪：${serverLog}`);
+}
+
+async function startDivination(page) {
+  await page.locator('input[name="mode"][value="time"]').check({ force: true });
+  await page.getByRole("button", { name: "即刻起课" }).click();
+  const skip = page.getByRole("button", { name: "跳过动画" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.getByRole("heading", { name: "结果" }).waitFor({ timeout: 30_000 });
+}
+
+let browser;
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ serviceWorkers: "allow" });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.__cspViolations.push({
+        directive: event.violatedDirective,
+        blockedURI: event.blockedURI,
+      });
+    });
+  });
+
+  await page.goto(base, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15_000 });
+
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  assert.ok(csp?.includes("script-src 'self'"), "生产构建必须注入页面级 CSP meta");
+  assert.ok(!csp.includes("frame-ancestors"), "meta CSP 不得包含 frame-ancestors");
+  assert.equal(
+    await page.locator("script:not([src]), style").count(),
+    0,
+    "构建产物不得含内联脚本或内联样式",
+  );
+  console.log("✓ 严格 CSP 已由 meta 生效，零内联脚本/样式");
+
+  await startDivination(page);
+  console.log("✓ 在线起课正常");
+
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("h1.app__title").waitFor();
+  await startDivination(page);
+  await context.setOffline(false);
+  console.log("✓ 离线重载后仍可起课");
+
+  // 让浏览器认为 sw.js 已更新：仅改缓存版本号即可触发安装 / activate / claim。
+  // 静态服务逐次读盘，临时改写产物比网络拦截更可靠（Playwright 不拦截 SW 脚本请求）。
+  const swPath = join(root, "dist", "sw.js");
+  const originalSw = readFileSync(swPath, "utf8");
+  const updatedSw = originalSw.replace(
+    /const CACHE = "renjing-xlr-[0-9a-f]{12}";/,
+    'const CACHE = "renjing-xlr-smoke000001";',
+  );
+  assert.notEqual(updatedSw, originalSw, "构建产物中的 SW 缓存版本常量未找到");
+  writeFileSync(swPath, updatedSw);
+  try {
+    const controllerChanged = page.evaluate(
+      () =>
+        new Promise((done) => {
+          navigator.serviceWorker.addEventListener("controllerchange", () => done(true), { once: true });
+          setTimeout(() => done(false), 15_000);
+        }),
+    );
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration?.update();
+    });
+    assert.equal(await controllerChanged, true, "新 SW 应完成安装并通过 clients.claim 接管页面");
+    const cacheNames = await page.evaluate(() => caches.keys());
+    assert.ok(cacheNames.some((name) => name.includes("smoke000001")), "新版本缓存应已生效");
+    assert.ok(cacheNames.every((name) => name.startsWith("renjing-xlr-")), "不得残留其他项目缓存");
+    console.log("✓ SW 更新安装并接管，旧缓存按前缀清理");
+  } finally {
+    writeFileSync(swPath, originalSw);
+  }
+
+  const violations = await page.evaluate(() => window.__cspViolations ?? []);
+  assert.deepEqual(violations, [], `严格 CSP 下出现 securitypolicyviolation：${JSON.stringify(violations)}`);
+  console.log("✓ securitypolicyviolation 计数为 0");
+  console.log("Playwright 烟测全部通过");
+} finally {
+  await browser?.close();
+  server.kill();
+}

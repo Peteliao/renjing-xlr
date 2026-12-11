@@ -39,6 +39,9 @@ const headline = computed(() => {
           <span class="seal__meta-part">方位{{ judgement.direction }}</span>
           <span class="seal__meta-part">象色{{ judgement.color }}</span>
         </p>
+        <p class="seal__disclaimer">
+          传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+        </p>
       </div>
       <span
         class="seal__stamp"
@@ -140,7 +143,12 @@ const headline = computed(() => {
 
         <footer class="seal__foot">
           <p>{{ lunarText(record.lunar) }} · {{ record.dayBoundary }} 换日 · 三数 {{ record.inputs.join(" · ") }}</p>
-          <p>规则版本 {{ record.ruleId }} · 传统文化娱乐参考，不构成医疗、投资、法律等决策依据</p>
+          <p>
+            规则版本 {{ record.ruleId }}<template v-if="record.imported">
+              · 来自导入
+            </template>
+            · 传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+          </p>
         </footer>
       </div>
     </div>

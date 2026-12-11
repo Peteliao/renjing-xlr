@@ -4,8 +4,8 @@ import type { Clock } from "../calendar/Clock";
 import { lunarOf } from "../calendar/lunarOf";
 import { shichenOf } from "../calendar/shichen";
 import { chant, chantByTime } from "../divination/chant";
-import { RULE_XIAOLIU_V1, type RulePack } from "../divination/rules";
-import { EntropyManager } from "../entropy/EntropyManager";
+import { DEFAULT_RULE_PACK, type RulePack } from "../divination/rules";
+import { DEFAULT_COLLECT_TIMEOUT_MS, EntropyManager } from "../entropy/EntropyManager";
 import { byteStream } from "../random/byteStream";
 import { mix } from "../random/mix";
 import { newId } from "../random/newId";
@@ -38,7 +38,7 @@ export class DivinationService {
     private readonly store: HistoryStore,
   ) {}
 
-  async divine(req: DivineRequest, rules: RulePack = RULE_XIAOLIU_V1): Promise<DivineOutcome> {
+  async divine(req: DivineRequest, rules: RulePack = DEFAULT_RULE_PACK): Promise<DivineOutcome> {
     if (this.busy) throw new Error("busy");
     if (req.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     this.busy = true;
@@ -79,7 +79,10 @@ export class DivinationService {
           timePalaces: byTime,
         };
       } else {
-        const env = await this.entropy.collect({ timeoutMs: 1500, signal: req.signal });
+        const env = await this.entropy.collect({
+          timeoutMs: DEFAULT_COLLECT_TIMEOUT_MS,
+          signal: req.signal,
+        });
         const stream = byteStream(mix(anchorISO, env.csprng, env.used));
         const nums = [0, 1, 2].map(() => uniform(stream, 36) + 1) as [number, number, number];
         record = {

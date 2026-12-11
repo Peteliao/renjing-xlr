@@ -9,7 +9,7 @@ import {
   type PalaceExtras,
 } from "../core/divination/rules";
 import type { DivinationRecord, LunarSnapshot } from "../types/domain";
-import { isTimeZoneRecognized, timezoneUnverifiedText } from "../storage/recordSchema";
+import { lunarFromAnchor, timezoneUnverifiedText } from "../storage/recordSchema";
 
 export const SHICHEN_NAMES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"] as const;
 
@@ -197,7 +197,9 @@ export interface TimeFact {
 /** 批封明细的完整时间依据；不修改存储记录，纯展示层推导。 */
 export function timeFacts(record: DivinationRecord): TimeFact[] {
   const clock = wallClock(record);
-  const recognized = isTimeZoneRecognized(record.timezone);
+  // 未知时区与意外格式化结果都会让 lunarFromAnchor 返回 undefined，统一标注农历核验已跳过。
+  const lunarRechecked = lunarFromAnchor(record.anchor, record.timezone, record.dayBoundary) !== undefined;
+  const unverifiedNote = lunarRechecked ? undefined : timezoneUnverifiedText(record.timezone);
   const date = new Date(record.anchor);
   const utcText = Number.isNaN(date.getTime()) ? record.anchor : date.toISOString();
   const compare = record.mode === "time"
@@ -210,7 +212,7 @@ export function timeFacts(record: DivinationRecord): TimeFact[] {
     {
       label: "起课时刻（本地公历）",
       text: clock.text,
-      note: recognized ? undefined : timezoneUnverifiedText(record.timezone),
+      note: unverifiedNote,
     },
     {
       label: "UTC 精确时刻（ISO）",
@@ -219,7 +221,7 @@ export function timeFacts(record: DivinationRecord): TimeFact[] {
     {
       label: "IANA 时区",
       text: record.timezone,
-      note: recognized ? undefined : "原时区在当前设备无法核验时间依据",
+      note: unverifiedNote,
     },
     {
       label: "农历",
