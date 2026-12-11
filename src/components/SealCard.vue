@@ -2,6 +2,7 @@
 import { computed, ref, useId } from "vue";
 import type { DivinationRecord } from "../types/domain";
 import { lunarText, type SealJudgement } from "../ui/present";
+import { t } from "../ui/locale";
 
 const props = defineProps<{
   record: DivinationRecord;
@@ -29,12 +30,12 @@ const headline = computed(() => {
     <header class="seal__head">
       <div>
         <p class="seal__kicker">
-          壬境判笺
+          {{ t("壬境判笺") }}
           <span
             class="seal__badge"
             :class="{ 'seal__badge--nine': judgement.system === 'nine' }"
           >
-            {{ judgement.system === "nine" ? `九神九宫 · ${judgement.trigram}宫` : "传统六神" }}
+            {{ judgement.system === "nine" ? `${t("九神九宫")} · ${judgement.trigram}${t("宫")}` : t("传统六神") }}
           </span>
         </p>
         <p class="seal__headline">
@@ -45,27 +46,27 @@ const headline = computed(() => {
           <span
             v-if="judgement.stageNames[2] !== headline.name"
             class="seal__meta-part"
-          >三宫 {{ judgement.stageNames.join(" → ") }}</span>
+          >{{ t("三宫") }} {{ judgement.stageNames.join(" → ") }}</span>
           <span class="seal__meta-part">
-            {{ judgement.system === "nine" ? `${judgement.trigram}宫 · 方位${judgement.direction}` : `方位${judgement.direction}` }}
+            {{ judgement.system === "nine" ? `${judgement.trigram}${t("宫")} · ${t("方位")}${judgement.direction}` : `${t("方位")}${judgement.direction}` }}
           </span>
-          <span class="seal__meta-part">象色{{ judgement.color }}</span>
+          <span class="seal__meta-part">{{ t("象色") }}{{ judgement.color }}</span>
         </p>
         <p class="seal__disclaimer">
-          传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+          {{ t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据") }}
         </p>
       </div>
       <span
         class="seal__stamp"
         aria-hidden="true"
-      >{{ open ? "已启" : "待启" }}</span>
+      >{{ open ? t("已启") : t("待启") }}</span>
     </header>
 
     <p
       v-if="!open"
       class="seal__teaser"
     >
-      {{ locked ? "掌诀推演中，落定出封后可展笺。" : "批语已封缄，展笺可见三才脉络与日加时合批。" }}
+      {{ locked ? t("掌诀推演中，落定出封后可展笺。") : t("批语已封缄，展笺可见三才脉络与日加时合批。") }}
     </p>
 
     <button
@@ -76,7 +77,7 @@ const headline = computed(() => {
       :disabled="locked"
       @click="open = !open"
     >
-      {{ locked ? "推演中" : open ? "收笺归封" : "展笺见批" }}
+      {{ locked ? t("推演中") : open ? t("收笺归封") : t("展笺见批") }}
     </button>
 
     <div
@@ -85,7 +86,7 @@ const headline = computed(() => {
     >
       <div class="seal__body-inner">
         <p class="seal__label">
-          三才脉络
+          {{ t("三才脉络") }}
         </p>
         <ol class="seal__lineage">
           <li
@@ -104,7 +105,7 @@ const headline = computed(() => {
         </ol>
 
         <p class="seal__label">
-          日加时合批
+          {{ t("日加时合批") }}
         </p>
         <p class="seal__relation">
           {{ judgement.relation }}
@@ -113,11 +114,11 @@ const headline = computed(() => {
           {{ judgement.verdict }}
         </p>
         <p class="seal__summary">
-          主落宫总断：{{ judgement.summary }}
+          {{ t("主落宫总断") }}：{{ judgement.summary }}
         </p>
 
         <p class="seal__label">
-          五维短参（归宿宫）
+          {{ t("五维短参（归宿宫）") }}
         </p>
         <ul class="seal__dims">
           <li
@@ -136,30 +137,30 @@ const headline = computed(() => {
 
         <details class="seal__extras">
           <summary class="seal__extras-summary">
-            趣味附参 · 寻物与气象意象
+            {{ t("趣味附参 · 寻物与气象意象") }}
           </summary>
           <dl class="seal__extras-list">
             <div class="seal__extra">
-              <dt>寻物</dt>
+              <dt>{{ t("寻物") }}</dt>
               <dd>{{ judgement.extras.lostItem }}</dd>
             </div>
             <div class="seal__extra">
-              <dt>气象</dt>
+              <dt>{{ t("气象") }}</dt>
               <dd>{{ judgement.extras.weather }}</dd>
             </div>
           </dl>
           <p class="seal__extras-note">
-            传统意象趣味对照，出行请以实际气象预报为准
+            {{ t("传统意象趣味对照，出行请以实际气象预报为准") }}
           </p>
         </details>
 
         <footer class="seal__foot">
-          <p>{{ lunarText(record.lunar) }} · {{ record.dayBoundary }} 换日 · 三数 {{ record.inputs.join(" · ") }}</p>
+          <p>{{ lunarText(record.lunar) }} · {{ record.dayBoundary }} {{ t("换日") }} · {{ t("三数") }} {{ record.inputs.join(" · ") }}</p>
           <p>
-            规则版本 {{ record.ruleId }}<template v-if="record.imported">
-              · 来自导入
+            {{ t("规则版本") }} {{ record.ruleId }}<template v-if="record.imported">
+              · {{ t("来自导入") }}
             </template>
-            · 传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+            · {{ t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据") }}
           </p>
         </footer>
       </div>

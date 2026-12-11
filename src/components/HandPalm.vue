@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { NINE_PALACES, PALACES, palaceName } from "../core/divination/palaces";
 import type { PalmMark } from "../ui/handPath";
+import { t } from "../ui/locale";
 
 const props = withDefaults(
   defineProps<{
@@ -75,8 +76,8 @@ const JOINTS = [
 const ORDER = ["初", "中", "终"];
 const nodes = computed(() => (props.palaceCount === 9 ? NINE_NODES : SIX_NODES));
 const names = computed(() => (props.palaceCount === 9 ? NINE_PALACES : PALACES));
-const label = computed(
-  () => `左手掌${props.palaceCount === 9 ? "九宫" : "六宫"}：${names.value.join("、")}`,
+const label = computed(() =>
+  t(`左手掌${props.palaceCount === 9 ? "九宫" : "六宫"}：${names.value.join("、")}`),
 );
 
 const litSet = computed(() => new Set(props.lit));
@@ -100,7 +101,7 @@ const markSlots = computed(() =>
         key: `${mark.order}-${mark.palace}`,
         x: node.x + offset,
         y: node.y - offset,
-        text: ORDER[mark.order - 1] ?? String(mark.order),
+        text: t(ORDER[mark.order - 1] ?? String(mark.order)),
       },
     ];
   }),
@@ -181,7 +182,7 @@ const markSlots = computed(() =>
       <text
         class="palm__node-text"
         :y="palaceCount === 9 ? 6.5 : 7.5"
-      >{{ palaceName(palace, palaceCount) }}</text>
+      >{{ t(palaceName(palace, palaceCount)) }}</text>
       <text
         v-if="palaceCount === 9"
         class="palm__node-order"

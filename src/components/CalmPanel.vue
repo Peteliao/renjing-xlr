@@ -4,6 +4,7 @@ import type { InteractionProvider } from "../core/entropy/InteractionProvider";
 import type { DayBoundary, LunarSnapshot } from "../types/domain";
 import { lunarText } from "../ui/present";
 import { HOLD_THRESHOLD_MS, PressHold } from "../ui/pressHold";
+import { t } from "../ui/locale";
 import type { DivineMode } from "../ui/useDivination";
 import HandPalm from "./HandPalm.vue";
 
@@ -61,7 +62,7 @@ const MODE_HINTS: Record<DivineMode, string> = {
   manual: "自报 1–999 三个整数，再按掌或点按钮起课。",
 };
 
-const modeHint = computed(() => MODE_HINTS[props.mode]);
+const modeHint = computed(() => t(MODE_HINTS[props.mode]));
 const manualNumbersValid = computed(() =>
   numbers.value.every(
     (value) =>
@@ -137,11 +138,11 @@ onBeforeUnmount(() => {
   <section class="panel calm">
     <div class="calm__topline">
       <p class="calm__status">
-        {{ lunarText(lunar) }} · {{ dayBoundary }} 换日
+        {{ lunarText(lunar) }} · {{ dayBoundary }} {{ t("换日") }}
       </p>
       <fieldset class="calm__system">
         <legend class="visually-hidden">
-          掌诀体系
+          {{ t("掌诀体系") }}
         </legend>
         <button
           class="calm__system-btn"
@@ -150,7 +151,7 @@ onBeforeUnmount(() => {
           :aria-pressed="system === 'six'"
           @click="emit('update:system', 'six')"
         >
-          传统六神
+          {{ t("传统六神") }}
         </button>
         <button
           class="calm__system-btn"
@@ -159,7 +160,7 @@ onBeforeUnmount(() => {
           :aria-pressed="system === 'nine'"
           @click="emit('update:system', 'nine')"
         >
-          九神九宫
+          {{ t("九神九宫") }}
         </button>
       </fieldset>
     </div>
@@ -168,13 +169,13 @@ onBeforeUnmount(() => {
       <label
         class="calm__question-label"
         for="calm-question"
-      >所问之事（可选）</label>
+      >{{ t("所问之事（可选）") }}</label>
       <input
         id="calm-question"
         class="field__input calm__question"
         type="text"
         maxlength="200"
-        placeholder="写下此刻所问（可留空）"
+        :placeholder="t('写下此刻所问（可留空）')"
         :value="question"
         @input="emit('update:question', ($event.target as HTMLInputElement).value)"
       >
@@ -184,7 +185,7 @@ onBeforeUnmount(() => {
       <div class="calm__col">
         <fieldset class="calm__mode">
           <legend class="visually-hidden">
-            起课方式
+            {{ t("起课方式") }}
           </legend>
           <div class="seg">
             <label class="seg__item">
@@ -196,7 +197,7 @@ onBeforeUnmount(() => {
                 :checked="mode === 'entropy'"
                 @change="changeMode('entropy')"
               >
-              <span class="seg__label">报数起课</span>
+              <span class="seg__label">{{ t("报数起课") }}</span>
             </label>
             <label class="seg__item">
               <input
@@ -207,7 +208,7 @@ onBeforeUnmount(() => {
                 :checked="mode === 'time'"
                 @change="changeMode('time')"
               >
-              <span class="seg__label">时间起课</span>
+              <span class="seg__label">{{ t("时间起课") }}</span>
             </label>
             <label class="seg__item">
               <input
@@ -218,7 +219,7 @@ onBeforeUnmount(() => {
                 :checked="mode === 'manual'"
                 @change="changeMode('manual')"
               >
-              <span class="seg__label">手动报数</span>
+              <span class="seg__label">{{ t("手动报数") }}</span>
             </label>
           </div>
           <p class="calm__mode-hint">
@@ -231,14 +232,14 @@ onBeforeUnmount(() => {
           class="numbers calm__numbers"
         >
           <legend class="numbers__legend">
-            手动报数（1–999）
+            {{ t("手动报数（1–999）") }}
           </legend>
           <label
             v-for="(value, index) in numbers"
             :key="index"
             class="numbers__item"
           >
-            <span class="field__label">第 {{ index + 1 }} 数</span>
+            <span class="field__label">{{ t("第") }} {{ index + 1 }} {{ t("数") }}</span>
             <input
               class="field__input numbers__input"
               type="number"
@@ -254,7 +255,7 @@ onBeforeUnmount(() => {
             v-if="!manualNumbersValid"
             class="panel__hint numbers__hint"
           >
-            请输入 1–999 的整数
+            {{ t("请输入 1–999 的整数") }}
           </p>
         </fieldset>
       </div>
@@ -278,7 +279,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           >
             <span class="palm__focus-ring" />
-            <span>长按聚气</span>
+            <span>{{ t("长按聚气") }}</span>
           </div>
         </div>
         <p
@@ -286,13 +287,13 @@ onBeforeUnmount(() => {
           class="calm__hold-notice"
           role="alert"
         >
-          请先填写三个有效的 1–999 整数，再长按聚力
+          {{ t("请先填写三个有效的 1–999 整数，再长按聚力") }}
         </p>
         <p class="palm__hint">
-          按住掌心 {{ HOLD_THRESHOLD_MS / 1000 }} 秒聚气起课，提前松手不起课
+          {{ t("按住掌心") }} {{ HOLD_THRESHOLD_MS / 1000 }} {{ t("秒聚气起课，提前松手不起课") }}
         </p>
         <p class="palm__sub">
-          触摸与指针时序会作为环境样本参与本次起课
+          {{ t("触摸与指针时序会作为环境样本参与本次起课") }}
         </p>
       </div>
     </div>
@@ -304,16 +305,16 @@ onBeforeUnmount(() => {
         :disabled="!canStart"
         @click="requestStart"
       >
-        即刻起课
+        {{ t("即刻起课") }}
       </button>
       <p
         v-if="!manualNumbersValid && mode === 'manual'"
         class="panel__hint calm__start-hint"
       >
-        请先填写三个有效的 1–999 整数
+        {{ t("请先填写三个有效的 1–999 整数") }}
       </p>
       <p class="calm__keys">
-        聚焦后可按空格 / 回车起课
+        {{ t("聚焦后可按空格 / 回车起课") }}
       </p>
     </div>
   </section>

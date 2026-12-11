@@ -6,6 +6,8 @@
 > 
 > 当前为 **已核验正式版**：默认规则包为 `xiaoliu-v1.1`（`verified: true`，底稿见 `docs/rulepack-xiaoliu-v1.1.md`）；九神九宫 `jiushen-v1`（`verified: true`）已由项目所有者签字放行，可在起课页切换，底稿见 [《九神小六壬核验底稿》](docs/rulepack-jiushen-v1.md)；`xiaoliu-v1` 保留为只读历史兼容包。发布产物由 Vite `buildStart` 内的规则包闸门统一校验 `ALL_RULE_PACKS` 三个内置包，全部结构合法且已核验才生成。版本演进、传本异文与冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
 
+> **语言 / 語言**：简体中文（默认）｜[繁體中文](README_zh-TW.md)。页面自动识别浏览器语言（`zh-TW` / `zh-HK` / `zh-MO` → 繁體），也可在「设置 → 界面语言」手动切换为自动、简体或繁體；切换只影响展示，历史记录与规则复算不受影响。
+
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)](https://vite.dev/)
@@ -105,9 +107,10 @@ npm ci
 npm run dev            # 开发服务器
 npm run typecheck      # vue-tsc --noEmit
 npm run lint           # ESLint
-npm test               # Vitest 全量单测：25 个文件 / 216 项（含构建闸门与 SW 版本测试）
+npm test               # Vitest 全量单测：26 个文件 / 218 项（含简繁识别、构建闸门与 SW 版本测试）
 npm run build          # 正式构建；buildStart 规则包闸门校验通过后放行
 npm run build:preview  # 预览构建；仅此显式环境变量可放行未核验规则包，产物不得发布
+npm run gen:locale     # 源文案变更后重新生成简繁映射表
 ```
 
 对构建产物做严格 CSP 烟测（按 `dist/_headers` 下发安全响应头）：
@@ -155,7 +158,7 @@ src/
   core/divination/  宫位、生克、规则包类型与推演算法
   core/service/     起课编排与记录生成
   storage/          IndexedDB 历史、导入字段校验
-  ui/               手势路径、按压判定、展示逻辑
+  ui/               手势路径、按压判定、简繁文案与展示逻辑
   components/       Vue 组件（掌诀、批封、历史、说明）
   styles/           全局样式与设计变量
 public/             manifest、图标、robots、sitemap、_headers

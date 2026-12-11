@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { palaceName } from "../core/divination/palaces";
 import type { HandStep, PalmMark } from "../ui/handPath";
+import { t } from "../ui/locale";
 import HandPalm from "./HandPalm.vue";
 
 const props = withDefaults(
@@ -33,7 +34,7 @@ const finalPalace = computed<number | null>(() =>
 <template>
   <section class="panel panel--stage">
     <h2 class="panel__title">
-      掐指
+      {{ t("掐指") }}
     </h2>
     <div
       class="stage__rounds"
@@ -47,14 +48,14 @@ const finalPalace = computed<number | null>(() =>
           'stage__round--on': current && current.round >= roundIndex,
           'stage__round--now': current && current.round === roundIndex,
         }"
-      >{{ label }}</span>
+      >{{ t(label) }}</span>
     </div>
     <p class="panel__line">
       <template v-if="current">
-        第 {{ current.round + 1 }} 数 {{ inputs[current.round] }} · 落宫 {{ palaceName(current.palace, palaceCount) }}
+        {{ t("第") }} {{ current.round + 1 }} {{ t("数") }} {{ inputs[current.round] }} · {{ t("落宫") }} {{ t(palaceName(current.palace, palaceCount)) }}
       </template>
       <template v-else>
-        起手
+        {{ t("起手") }}
       </template>
     </p>
     <div class="palm palm--stage">
@@ -72,7 +73,7 @@ const finalPalace = computed<number | null>(() =>
         type="button"
         @click="emit('skip')"
       >
-        跳过动画
+        {{ t("跳过动画") }}
       </button>
     </div>
   </section>

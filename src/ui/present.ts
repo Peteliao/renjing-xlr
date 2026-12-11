@@ -11,20 +11,23 @@ import {
 } from "../core/divination/rules";
 import type { DivinationRecord, LunarSnapshot } from "../types/domain";
 import { lunarFromAnchor, timezoneUnverifiedText } from "../storage/recordSchema";
+import { locale, t } from "./locale";
 
 export const SHICHEN_NAMES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"] as const;
 
 export function shichenName(shichen: number): string {
-  return SHICHEN_NAMES[shichen - 1] ?? "未知";
+  return t(SHICHEN_NAMES[shichen - 1] ?? "未知");
 }
 
 export function lunarText(lunar: LunarSnapshot): string {
-  return `农历 ${lunar.year} 年${lunar.isLeap ? "闰" : ""}${lunar.month} 月 ${lunar.day} 日 · ${shichenName(lunar.shichen)}时`;
+  return t(
+    `农历 ${lunar.year} 年${lunar.isLeap ? "闰" : ""}${lunar.month} 月 ${lunar.day} 日 · ${shichenName(lunar.shichen)}时`,
+  );
 }
 
 export function modeLabel(record: DivinationRecord): string {
-  if (record.mode === "time") return "时间起课";
-  return record.numberSource === "manual" ? "手动报数" : "报数起课（环境熵）";
+  if (record.mode === "time") return t("时间起课");
+  return t(record.numberSource === "manual" ? "手动报数" : "报数起课（环境熵）");
 }
 
 export interface PalaceView {
@@ -44,13 +47,13 @@ export function palaceViews(record: DivinationRecord): PalaceView[] {
     return spec
       ? {
           index,
-          name: spec.name,
-          element: spec.element,
-          auspice: spec.auspice,
-          deity: spec.deity,
-          summary: spec.summary,
+          name: t(spec.name),
+          element: t(spec.element),
+          auspice: t(spec.auspice),
+          deity: t(spec.deity),
+          summary: t(spec.summary),
         }
-      : { index, name: palaceName(index, 9) };
+      : { index, name: t(palaceName(index, 9)) };
   });
 }
 
@@ -65,6 +68,10 @@ export const DIMENSION_LABELS: Readonly<Record<DimensionKey, string>> = {
   travel: "出行",
   wellbeing: "身心",
 };
+
+export function dimensionLabel(key: DimensionKey): string {
+  return t(DIMENSION_LABELS[key]);
+}
 
 export interface SealStage {
   label: string;
@@ -108,35 +115,36 @@ export function sealJudgement(record: DivinationRecord): SealJudgement | undefin
   const first = pack.palaces[p1];
   const process = pack.palaces[p2];
   const main = pack.palaces[p3];
-  const palaceText = (index: number): string => palaceName(index, count);
+  const palaceText = (index: number): string => t(palaceName(index, count));
   if (!first || !process || !main) return undefined;
 
   const pair = pack.pairs.find((item) => item.from === p2 && item.to === p3);
   if (!pair) return undefined;
 
   return {
-    headline:
+    headline: t(
       count === 9
         ? `${main.name} · ${main.trigram ?? main.deity}${main.element} · ${main.auspice}`
         : `${main.name} · ${main.deity}${main.element} · ${main.auspice}`,
-    stageNames: [palaceText(p1), palaceText(p2), palaceText(p3)],
+    ),
+    stageNames: [palaceText(p1), palaceText(p2), palaceText(p3)] as [string, string, string],
     system: count === 9 ? "nine" : "six",
-    trigram: main.trigram,
-    direction: main.direction,
-    color: main.color,
-    extras: main.extras,
+    trigram: main.trigram ? t(main.trigram) : undefined,
+    direction: t(main.direction) as Direction,
+    color: t(main.color) as ColorType,
+    extras: { lostItem: t(main.extras.lostItem), weather: t(main.extras.weather) },
     stages: [
-      { label: "初境", name: first.name, text: first.stageHints.start },
-      { label: "过程", name: process.name, text: process.stageHints.process },
-      { label: "归宿", name: main.name, text: main.stageHints.outcome },
+      { label: t("初境"), name: t(first.name), text: t(first.stageHints.start) },
+      { label: t("过程"), name: t(process.name), text: t(process.stageHints.process) },
+      { label: t("归宿"), name: t(main.name), text: t(main.stageHints.outcome) },
     ],
-    relation: `${pair.elementRelation} · ${pair.dynamicHint}`,
-    verdict: pair.verdict,
-    summary: main.summary,
+    relation: t(`${pair.elementRelation} · ${pair.dynamicHint}`),
+    verdict: t(pair.verdict),
+    summary: t(main.summary),
     dimensions: DIMENSION_KEYS.map((key) => ({
       key,
-      label: DIMENSION_LABELS[key],
-      text: main.dimensions[key],
+      label: dimensionLabel(key),
+      text: t(main.dimensions[key]),
     })),
   };
 }
@@ -153,7 +161,11 @@ export function wallClock(record: { anchor: string; timezone: string }): WallClo
   if (Number.isNaN(date.getTime())) return { text: record.anchor, degraded: true };
 
   const format = (timeZone: string): string =>
-    new Intl.DateTimeFormat("zh-CN", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(date);
+    new Intl.DateTimeFormat(locale.value === "zh-TW" ? "zh-TW" : "zh-CN", {
+      timeZone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
 
   try {
     return { text: format(record.timezone), degraded: false };
@@ -186,20 +198,21 @@ const SKIPPED_REASONS: Record<string, string> = {
 export function entropyLines(report: EntropyReport): EntropyLine[] {
   return report.providers.map((provider) => ({
     name: provider.name,
-    label: PROVIDER_LABELS[provider.name] ?? provider.name,
+    label: t(PROVIDER_LABELS[provider.name] ?? provider.name),
     status: provider.status,
     bytes: provider.bytes,
-    text:
+    text: t(
       provider.status === "used"
         ? `已参与（${provider.bytes} 字节）`
         : provider.status === "failed"
           ? "本次未赶上窗口，已由基础随机数完成"
           : (provider.reason && SKIPPED_REASONS[provider.reason]) || "未参与",
+    ),
   }));
 }
 
 export function entropySummary(report: EntropyReport): string {
-  return report.fallback ? "本次仅由基础随机数完成" : "本次由基础随机数与环境采样共同完成";
+  return t(report.fallback ? "本次仅由基础随机数完成" : "本次由基础随机数与环境采样共同完成");
 }
 
 export interface TimeFact {
@@ -213,20 +226,20 @@ export function timeFacts(record: DivinationRecord): TimeFact[] {
   const clock = wallClock(record);
   // 未知时区与意外格式化结果都会让 lunarFromAnchor 返回 undefined，统一标注农历核验已跳过。
   const lunarRechecked = lunarFromAnchor(record.anchor, record.timezone, record.dayBoundary) !== undefined;
-  const unverifiedNote = lunarRechecked ? undefined : timezoneUnverifiedText(record.timezone);
+  const unverifiedNote = lunarRechecked ? undefined : t(timezoneUnverifiedText(record.timezone));
   const date = new Date(record.anchor);
   const utcText = Number.isNaN(date.getTime()) ? record.anchor : date.toISOString();
   const timePack = findRulePack(record.ruleId);
   const timeCount = timePack ? palaceCountOf(timePack) : 9;
   const compare = record.mode === "time"
-    ? "本次即时间起课"
+    ? t("本次即时间起课")
     : record.timePalaces
-      ? `${record.timePalaces.map((index) => palaceName(index, timeCount)).join(" → ")}（三数 ${record.inputs.join(" · ")}）`
+      ? t(`${record.timePalaces.map((index) => palaceName(index, timeCount)).join(" → ")}（三数 ${record.inputs.join(" · ")}）`)
       : "—";
 
   return [
     {
-      label: "起课时刻（本地公历）",
+      label: t("起课时刻（本地公历）"),
       text: clock.text,
       note: unverifiedNote,
     },
@@ -240,16 +253,16 @@ export function timeFacts(record: DivinationRecord): TimeFact[] {
       note: unverifiedNote,
     },
     {
-      label: "农历",
-      text: `农历 ${record.lunar.year} 年${record.lunar.isLeap ? "闰" : ""}${record.lunar.month} 月 ${record.lunar.day} 日`,
-      note: record.lunar.isLeap ? "闰月" : undefined,
+      label: t("农历"),
+      text: t(`农历 ${record.lunar.year} 年${record.lunar.isLeap ? "闰" : ""}${record.lunar.month} 月 ${record.lunar.day} 日`),
+      note: record.lunar.isLeap ? t("闰月") : undefined,
     },
     {
-      label: "时辰",
-      text: `${shichenName(record.lunar.shichen)}时（${record.lunar.shichen}）`,
+      label: t("时辰"),
+      text: `${shichenName(record.lunar.shichen)}${t("时")}（${record.lunar.shichen}）`,
     },
-    { label: "换日口径", text: record.dayBoundary },
-    { label: "时间起课对照三数", text: compare },
+    { label: t("换日口径"), text: record.dayBoundary },
+    { label: t("时间起课对照三数"), text: compare },
   ];
 }
 
@@ -274,14 +287,18 @@ export function filterRecords(
     if (palace !== "all" && record.palaces[2] !== palace) return false;
     if (!needle) return true;
     if (record.question?.toLocaleLowerCase().includes(needle)) return true;
-    return palaceViews(record).some((view) => view.name.toLocaleLowerCase().includes(needle));
+    return palaceViews(record).some(
+      (view) =>
+        view.name.toLocaleLowerCase().includes(needle) ||
+        view.name.toLocaleLowerCase().includes(t(needle).toLocaleLowerCase()),
+    );
   });
 }
 
 /** 整包拒绝时的提示；信封版本不匹配单独说明为「版本不支持」。 */
 export function importErrorText(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw.includes("formatVersion") ? `文件版本不支持（${raw}）` : raw;
+  return t(raw.includes("formatVersion") ? `文件版本不支持（${raw}）` : raw);
 }
 
 export interface ShareText {
@@ -292,7 +309,7 @@ export interface ShareText {
 /** 分享图与文本共用的眉题：按记录所属体系取名。 */
 export function shareTitle(record: DivinationRecord): string {
   const pack = findRulePack(record.ruleId);
-  return pack && palaceCountOf(pack) === 9 ? "壬境 · 九神判笺" : "壬境 · 小六壬判笺";
+  return t(pack && palaceCountOf(pack) === 9 ? "壬境 · 九神判笺" : "壬境 · 小六壬判笺");
 }
 
 /** 判笺分享文案：绝不拼接 record.question。 */
@@ -301,13 +318,16 @@ export function shareText(record: DivinationRecord): ShareText {
   const names = palaceViews(record).map((view) => view.name).join(" → ");
   const lines = [
     shareTitle(record),
-    `${modeLabel(record)} · 三宫 ${names}`,
-    `入宫三数 ${record.inputs.join(" · ")}`,
+    t(`${modeLabel(record)} · 三宫 ${names}`),
+    t(`入宫三数 ${record.inputs.join(" · ")}`),
   ];
   if (judgement) {
-    lines.push(`归宿 ${judgement.headline}`, `三才 ${judgement.stages.map((stage) => stage.name).join(" → ")}`);
-    lines.push(`合批 ${judgement.relation} · ${judgement.verdict}`);
+    lines.push(
+      t(`归宿 ${judgement.headline}`),
+      t(`三才 ${judgement.stages.map((stage) => stage.name).join(" → ")}`),
+    );
+    lines.push(t(`合批 ${judgement.relation} · ${judgement.verdict}`));
   }
-  lines.push(lunarText(record.lunar), "传统文化娱乐参考，不构成医疗、投资、法律等决策依据");
+  lines.push(lunarText(record.lunar), t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据"));
   return { text: lines.join("\n"), hasQuestion: false };
 }

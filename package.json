@@ -15,6 +15,7 @@
     "test": "vitest run",
     "lint": "eslint .",
     "check:rulepack": "node scripts/check-rulepack.mjs",
+    "gen:locale": "node scripts/gen-locale-map.mjs",
     "smoke": "node scripts/smoke-playwright.mjs",
     "gen:icons": "node scripts/gen-icons.mjs"
   },
@@ -31,6 +32,7 @@
     "eslint-plugin-vue": "10.13.0",
     "fake-indexeddb": "6.2.9",
     "globals": "17.15.0",
+    "opencc-js": "^1.0.5",
     "playwright": "1.66.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0",

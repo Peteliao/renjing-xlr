@@ -12,6 +12,7 @@ import {
   wallClock,
 } from "../ui/present";
 import { MAX_IMPORT_BYTES } from "../storage/recordSchema";
+import { t } from "../ui/locale";
 
 const props = defineProps<{
   records: DivinationRecord[];
@@ -141,29 +142,29 @@ function cancelPending(): void {
 <template>
   <section class="panel">
     <h2 class="panel__title">
-      历史记录
+      {{ t("历史记录") }}
     </h2>
     <p
       v-if="error"
       class="panel__hint"
     >
-      {{ error }}
+      {{ t(error) }}
     </p>
 
     <div class="history__filters">
       <label class="history__search">
-        <span class="visually-hidden">搜索所问之事或宫位名</span>
+        <span class="visually-hidden">{{ t("搜索所问之事或宫位名") }}</span>
         <input
           v-model="query"
           class="field__input"
           type="search"
-          placeholder="搜所问之事 / 宫位名"
+          :placeholder="t('搜所问之事 / 宫位名')"
         >
       </label>
       <div
         class="history__pills"
         role="group"
-        aria-label="起课模式筛选"
+        :aria-label="t('起课模式筛选')"
       >
         <button
           v-for="option in modeOptions"
@@ -174,13 +175,13 @@ function cancelPending(): void {
           :aria-pressed="modeFilter === option.value"
           @click="modeFilter = option.value"
         >
-          {{ option.label }}
+          {{ t(option.label) }}
         </button>
       </div>
       <div
         class="history__pills history__pills--palaces"
         role="group"
-        aria-label="最终落宫筛选"
+        :aria-label="t('最终落宫筛选')"
       >
         <button
           v-for="option in palaceOptions"
@@ -191,7 +192,7 @@ function cancelPending(): void {
           :aria-pressed="palaceFilter === option.value"
           @click="palaceFilter = option.value"
         >
-          {{ option.label }}
+          {{ t(option.label) }}
         </button>
       </div>
     </div>
@@ -201,20 +202,20 @@ function cancelPending(): void {
       class="panel__hint"
       role="status"
     >
-      正在校验第 {{ progress.processed }} / {{ progress.total }} 条…
+      {{ t("正在校验第") }} {{ progress.processed }} / {{ progress.total }} {{ t("条…") }}
     </p>
 
     <p
       v-if="records.length === 0"
       class="history__empty"
     >
-      暂无记录。每次起课会自动保存到本机，也可导入此前导出的 JSON。
+      {{ t("暂无记录。每次起课会自动保存到本机，也可导入此前导出的 JSON。") }}
     </p>
     <p
       v-else-if="filtered.length === 0"
       class="history__empty"
     >
-      没有符合条件的记录，试试清空搜索或筛选。
+      {{ t("没有符合条件的记录，试试清空搜索或筛选。") }}
     </p>
 
     <ul
@@ -237,7 +238,7 @@ function cancelPending(): void {
           <span
             v-if="record.imported"
             class="history__badge"
-          >来自导入</span>
+          >{{ t("来自导入") }}</span>
         </button>
         <div class="history__actions">
           <button
@@ -246,7 +247,7 @@ function cancelPending(): void {
             type="button"
             @click="askRemove(record.id)"
           >
-            删除
+            {{ t("删除") }}
           </button>
           <template v-else>
             <button
@@ -254,14 +255,14 @@ function cancelPending(): void {
               type="button"
               @click="confirmRemove(record.id)"
             >
-              确认删除
+              {{ t("确认删除") }}
             </button>
             <button
               class="button button--small"
               type="button"
               @click="askRemove(record.id)"
             >
-              取消
+              {{ t("取消") }}
             </button>
           </template>
         </div>
@@ -275,10 +276,10 @@ function cancelPending(): void {
         :disabled="busy"
         @click="onExport"
       >
-        导出 JSON
+        {{ t("导出 JSON") }}
       </button>
       <label class="button">
-        <span>导入 JSON</span>
+        <span>{{ t("导入 JSON") }}</span>
         <input
           class="visually-hidden"
           type="file"
@@ -290,7 +291,7 @@ function cancelPending(): void {
     </div>
 
     <p class="history__note">
-      记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。传统文化娱乐参考，不构成医疗、投资、法律等决策依据。
+      {{ t("记录仅存本机浏览器，清理站点数据会丢失；可导出 JSON 备份或迁移。传统文化娱乐参考，不构成医疗、投资、法律等决策依据。") }}
     </p>
 
     <div
@@ -298,21 +299,21 @@ function cancelPending(): void {
       class="import-preview"
       role="dialog"
       aria-modal="true"
-      aria-label="导入前确认"
+      :aria-label="t('导入前确认')"
     >
       <h3 class="panel__title">
-        导入前确认
+        {{ t("导入前确认") }}
       </h3>
       <p class="import-preview__line">
-        即将新增 {{ pending.plan.summary.imported }} 条、重复跳过
-        {{ pending.plan.summary.duplicates }} 条、拒绝
-        {{ pending.plan.summary.rejected.length }} 条。
+        {{ t("即将新增") }} {{ pending.plan.summary.imported }} {{ t("条、重复跳过") }}
+        {{ pending.plan.summary.duplicates }} {{ t("条、拒绝") }}
+        {{ pending.plan.summary.rejected.length }} {{ t("条。") }}
       </p>
       <p
         v-if="pending.plan.summary.timezoneUnverified > 0"
         class="panel__hint"
       >
-        未核验时间依据 {{ pending.plan.summary.timezoneUnverified }} 条：原时区无法核验或农历交叉核验已跳过，导入后详情会标注。
+        {{ t("未核验时间依据") }} {{ pending.plan.summary.timezoneUnverified }} {{ t("条：原时区无法核验或农历交叉核验已跳过，导入后详情会标注。") }}
       </p>
       <ul
         v-if="pending.plan.summary.rejected.length > 0"
@@ -322,11 +323,11 @@ function cancelPending(): void {
           v-for="item in pending.plan.summary.rejected"
           :key="item.index"
         >
-          第 {{ item.index + 1 }} 条<template v-if="item.id">
+          {{ t("第") }} {{ item.index + 1 }} {{ t("条") }}<template v-if="item.id">
             （{{ item.id }}）
-          </template>：{{ item.reason }}
+          </template>：{{ t(item.reason) }}
           <template v-if="item.timezoneUnverified">
-            ；原时区在当前设备无法核验时间依据，已跳过农历交叉核验
+            ；{{ t("原时区在当前设备无法核验时间依据，已跳过农历交叉核验") }}
           </template>
         </li>
       </ul>
@@ -336,7 +337,7 @@ function cancelPending(): void {
           type="button"
           @click="onExport"
         >
-          导入前先导出当前记录备份
+          {{ t("导入前先导出当前记录备份") }}
         </button>
         <button
           class="button button--small button--primary"
@@ -344,14 +345,14 @@ function cancelPending(): void {
           :disabled="busy"
           @click="confirmPending"
         >
-          确认导入
+          {{ t("确认导入") }}
         </button>
         <button
           class="button button--small"
           type="button"
           @click="cancelPending"
         >
-          取消
+          {{ t("取消") }}
         </button>
       </div>
     </div>
@@ -361,7 +362,7 @@ function cancelPending(): void {
       class="panel__hint"
       role="alert"
     >
-      {{ importError }}
+      {{ t(importError) }}
     </p>
 
     <div
@@ -370,9 +371,9 @@ function cancelPending(): void {
       role="status"
     >
       <p class="import-summary__line">
-        导入完成：成功 {{ summary.imported }} 条 / 跳过重复 {{ summary.duplicates }} 条 / 拒绝
-        {{ summary.rejected.length }} 条<template v-if="summary.timezoneUnverified > 0">
-          / 未核验时间依据 {{ summary.timezoneUnverified }} 条
+        {{ t("导入完成：成功") }} {{ summary.imported }} {{ t("条 / 跳过重复") }} {{ summary.duplicates }} {{ t("条 / 拒绝") }}
+        {{ summary.rejected.length }} {{ t("条") }}<template v-if="summary.timezoneUnverified > 0">
+          / {{ t("未核验时间依据") }} {{ summary.timezoneUnverified }} {{ t("条") }}
         </template>
       </p>
       <ul
@@ -383,9 +384,9 @@ function cancelPending(): void {
           v-for="item in summary.rejected"
           :key="item.index"
         >
-          第 {{ item.index + 1 }} 条<template v-if="item.id">
+          {{ t("第") }} {{ item.index + 1 }} {{ t("条") }}<template v-if="item.id">
             （{{ item.id }}）
-          </template>：{{ item.reason }}
+          </template>：{{ t(item.reason) }}
         </li>
       </ul>
     </div>

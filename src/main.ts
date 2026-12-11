@@ -1,7 +1,9 @@
 import { createApp } from "vue";
 import App from "./App.vue";
+import { initLocale } from "./ui/locale";
 import "./styles/main.css";
 
+initLocale();
 createApp(App).mount("#app");
 
 // 预加载失败多数来自「页面已更新、旧 HTML 仍引用旧哈希资源」：重载一次取新外壳。

@@ -141,6 +141,19 @@ try {
 
   await compareManualSystems(page);
 
+  const twContext = await browser.newContext({ locale: "zh-TW" });
+  try {
+    const twPage = await twContext.newPage();
+    await twPage.goto(base, { waitUntil: "domcontentloaded" });
+    await twPage.locator("h1.app__title").waitFor();
+    assert.equal(await twPage.evaluate(() => document.documentElement.lang), "zh-Hant");
+    assert.match((await twPage.locator(".app__sub").textContent()) ?? "", /環境起課/);
+    assert.match((await twPage.locator(".calm__start-btn").textContent()) ?? "", /起課/);
+    console.log("✓ 繁体环境自动识别，页面文案与 html lang 已切换");
+  } finally {
+    await twContext.close();
+  }
+
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("h1.app__title").waitFor();

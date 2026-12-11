@@ -17,6 +17,12 @@ import {
 } from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
 import { sealJudgement } from "./ui/present";
+import { t } from "./ui/locale";
+import {
+  localePreference,
+  setLocalePreference,
+  type LocalePreference,
+} from "./ui/locale";
 import { toRequest, useDivination, type DivineMode } from "./ui/useDivination";
 
 const {
@@ -147,10 +153,10 @@ onBeforeUnmount(() => {
       >
       <div class="app__brand">
         <h1 class="app__title">
-          壬境
+          {{ t("壬境") }}
         </h1>
         <p class="app__sub">
-          · 小六壬环境起课
+          {{ t("· 小六壬环境起课") }}
         </p>
       </div>
     </header>
@@ -158,7 +164,7 @@ onBeforeUnmount(() => {
     <div class="topbar">
       <nav
         class="tabs"
-        aria-label="视图切换"
+        :aria-label="t('视图切换')"
       >
         <button
           class="tabs__btn"
@@ -167,7 +173,7 @@ onBeforeUnmount(() => {
           :aria-pressed="tab === 'divine'"
           @click="tab = 'divine'"
         >
-          起课
+          {{ t("起课") }}
         </button>
         <button
           class="tabs__btn"
@@ -176,7 +182,7 @@ onBeforeUnmount(() => {
           :aria-pressed="tab === 'history'"
           @click="tab = 'history'"
         >
-          历史{{ history.length ? ` ${history.length}` : "" }}
+          {{ t("历史") }}{{ history.length ? ` ${history.length}` : "" }}
         </button>
         <button
           class="tabs__btn"
@@ -185,7 +191,7 @@ onBeforeUnmount(() => {
           :aria-pressed="tab === 'settings'"
           @click="tab = 'settings'"
         >
-          设置
+          {{ t("设置") }}
         </button>
       </nav>
       <HelpDialog
@@ -199,14 +205,14 @@ onBeforeUnmount(() => {
       role="status"
       aria-live="polite"
     >
-      {{ message }}
+      {{ t(message) }}
     </p>
     <p
       v-if="error"
       class="alert"
       role="alert"
     >
-      {{ error }}
+      {{ t(error) }}
     </p>
 
     <template v-if="tab === 'divine'">
@@ -271,10 +277,10 @@ onBeforeUnmount(() => {
     <template v-else-if="tab === 'settings'">
       <section class="panel settings">
         <h2 class="panel__title">
-          设置
+          {{ t("设置") }}
         </h2>
         <p class="settings__lead">
-          仅影响本次设备及后续起课，不改变已保存的历史记录。
+          {{ t("仅影响本次设备及后续起课，不改变已保存的历史记录。") }}
         </p>
         <label class="check">
           <input
@@ -282,25 +288,43 @@ onBeforeUnmount(() => {
             :checked="saveQuestion"
             @change="saveQuestion = ($event.target as HTMLInputElement).checked"
           >
-          <span>把问题文本存入本机记录（默认不存）</span>
+          <span>{{ t("把问题文本存入本机记录（默认不存）") }}</span>
         </label>
         <label class="field">
-          <span class="field__label">换日口径</span>
+          <span class="field__label">{{ t("界面语言") }}</span>
+          <select
+            class="field__input"
+            :value="localePreference"
+            @change="setLocalePreference(($event.target as HTMLSelectElement).value as LocalePreference)"
+          >
+            <option value="auto">
+              {{ t("自动识别（跟随浏览器）") }}
+            </option>
+            <option value="zh-CN">
+              简体中文
+            </option>
+            <option value="zh-TW">
+              繁體中文
+            </option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">{{ t("换日口径") }}</span>
           <select
             class="field__input"
             :value="dayBoundary"
             @change="dayBoundary = ($event.target as HTMLSelectElement).value as DayBoundary"
           >
             <option value="00:00">
-              00:00（午夜换日）
+              {{ t("00:00（午夜换日）") }}
             </option>
             <option value="23:00">
-              23:00（子初换日）
+              {{ t("23:00（子初换日）") }}
             </option>
           </select>
         </label>
         <p class="panel__hint calm__setting-hint">
-          影响农历日期与时间起课，不影响已保存记录。
+          {{ t("影响农历日期与时间起课，不影响已保存记录。") }}
         </p>
       </section>
     </template>
@@ -330,13 +354,13 @@ onBeforeUnmount(() => {
 
     <footer class="app__foot">
       <p class="app__note">
-        传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+        {{ t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据") }}
       </p>
       <p
         v-if="!DEFAULT_RULE_PACK.verified"
         class="app__warn"
       >
-        规则包未核验 · 详见「起课说明」
+        {{ t("规则包未核验 · 详见「起课说明」") }}
       </p>
     </footer>
   </main>

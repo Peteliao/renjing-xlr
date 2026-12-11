@@ -14,6 +14,7 @@ import {
   shareTitle,
   timeFacts,
 } from "../ui/present";
+import { t } from "../ui/locale";
 import HandPalm from "./HandPalm.vue";
 import SealCard from "./SealCard.vue";
 
@@ -47,9 +48,9 @@ async function copyShareText(): Promise<void> {
   sharing.value = true;
   try {
     await navigator.clipboard.writeText(shareText(props.record).text);
-    shareNotice.value = "判笺文本已复制（不含所问之事）";
+    shareNotice.value = t("判笺文本已复制（不含所问之事）");
   } catch {
-    shareNotice.value = "复制失败，请检查浏览器剪贴板权限";
+    shareNotice.value = t("复制失败，请检查浏览器剪贴板权限");
   } finally {
     sharing.value = false;
   }
@@ -87,7 +88,7 @@ function downloadShareImage(): void {
   canvas.height = height * scale;
   const context = canvas.getContext("2d");
   if (!context) {
-    shareNotice.value = "当前浏览器无法绘制分享图";
+    shareNotice.value = t("当前浏览器无法绘制分享图");
     return;
   }
   context.scale(scale, scale);
@@ -121,20 +122,20 @@ function downloadShareImage(): void {
   document.body.append(link);
   link.click();
   link.remove();
-  shareNotice.value = "判笺 PNG 已生成（不含所问之事）";
+  shareNotice.value = t("判笺 PNG 已生成（不含所问之事）");
 }
 
 async function nativeShare(): Promise<void> {
   if (typeof navigator.share !== "function") {
-    shareNotice.value = "当前浏览器不支持系统分享，可复制文本或下载 PNG";
+    shareNotice.value = t("当前浏览器不支持系统分享，可复制文本或下载 PNG");
     return;
   }
   try {
     await navigator.share({ title: "壬境 · 小六壬判笺", text: shareText(props.record).text });
-    shareNotice.value = "已调起系统分享";
+    shareNotice.value = t("已调起系统分享");
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") return;
-    shareNotice.value = "系统分享未完成，可复制文本或下载 PNG";
+    shareNotice.value = t("系统分享未完成，可复制文本或下载 PNG");
   }
 }
 </script>
@@ -143,10 +144,10 @@ async function nativeShare(): Promise<void> {
   <section class="panel result">
     <header class="result__head">
       <h2 class="panel__title">
-        结果
+        {{ t("结果") }}
       </h2>
       <p class="result__meta">
-        {{ modeLabel(record) }} · 入宫三数 {{ record.inputs.join(" · ") }}
+        {{ modeLabel(record) }} · {{ t("入宫三数") }} {{ record.inputs.join(" · ") }}
       </p>
     </header>
 
@@ -154,14 +155,14 @@ async function nativeShare(): Promise<void> {
       v-if="judgement"
       class="result__guide"
     >
-      从初到终看事情脉络，批语以归宿宫为主；五维与趣味附参在批封内。
+      {{ t("从初到终看事情脉络，批语以归宿宫为主；五维与趣味附参在批封内。") }}
     </p>
 
     <p
       v-if="!known"
       class="panel__hint"
     >
-      未知规则包 {{ record.ruleId }}，仅显示落宫名与入宫三数
+      {{ t("未知规则包") }} {{ record.ruleId }}，{{ t("仅显示落宫名与入宫三数") }}
     </p>
 
     <div
@@ -175,7 +176,7 @@ async function nativeShare(): Promise<void> {
             :key="position"
             class="palace palace--chip"
           >
-            <span class="palace__tag">{{ ["初", "中", "终"][position] }}</span>
+            <span class="palace__tag">{{ t(["初", "中", "终"][position]) }}</span>
             <p class="palace__name">
               {{ palace.name }}
             </p>
@@ -203,11 +204,11 @@ async function nativeShare(): Promise<void> {
             type="button"
             @click="emit('restart')"
           >
-            再起一课
+            {{ t("再起一课") }}
           </button>
           <div class="result__share">
             <p class="result__share-label">
-              分享 / 保存判笺
+              {{ t("分享 / 保存判笺") }}
             </p>
             <div class="result__share-actions">
               <button
@@ -216,21 +217,21 @@ async function nativeShare(): Promise<void> {
                 :disabled="sharing"
                 @click="copyShareText"
               >
-                复制判笺文本
+                {{ t("复制判笺文本") }}
               </button>
               <button
                 class="button button--small"
                 type="button"
                 @click="downloadShareImage"
               >
-                保存判笺 PNG
+                {{ t("保存判笺 PNG") }}
               </button>
               <button
                 class="button button--small"
                 type="button"
                 @click="nativeShare"
               >
-                系统分享
+                {{ t("系统分享") }}
               </button>
             </div>
             <p
@@ -238,10 +239,10 @@ async function nativeShare(): Promise<void> {
               class="panel__hint"
               role="status"
             >
-              {{ shareNotice }}
+              {{ t(shareNotice) }}
             </p>
             <p class="result__share-note">
-              默认不含「所问之事」，全程不发起网络请求
+              {{ t("默认不含「所问之事」，全程不发起网络请求") }}
             </p>
           </div>
         </div>
@@ -263,12 +264,12 @@ async function nativeShare(): Promise<void> {
       v-if="saved === false && saveError"
       class="panel__hint"
     >
-      未能写入本机记录：{{ saveError }}
+      {{ t("未能写入本机记录：") }}{{ t(saveError) }}
     </p>
 
     <details class="audit">
       <summary class="audit__summary">
-        课课明细
+        {{ t("课课明细") }}
       </summary>
 
       <dl class="facts">
@@ -287,21 +288,21 @@ async function nativeShare(): Promise<void> {
           </dd>
         </div>
         <div class="facts__row">
-          <dt>规则包</dt>
+          <dt>{{ t("规则包") }}</dt>
           <dd>{{ record.ruleId }}</dd>
         </div>
         <div
           v-if="record.imported"
           class="facts__row"
         >
-          <dt>来源</dt>
-          <dd>来自导入</dd>
+          <dt>{{ t("来源") }}</dt>
+          <dd>{{ t("来自导入") }}</dd>
         </div>
         <div
           v-if="record.question"
           class="facts__row"
         >
-          <dt>所问之事</dt>
+          <dt>{{ t("所问之事") }}</dt>
           <dd>{{ record.question }}</dd>
         </div>
       </dl>
@@ -311,7 +312,7 @@ async function nativeShare(): Promise<void> {
         class="entropy"
       >
         <h3 class="entropy__title">
-          采样状态
+          {{ t("采样状态") }}
         </h3>
         <p class="entropy__summary">
           {{ summary }}
@@ -330,7 +331,7 @@ async function nativeShare(): Promise<void> {
 
       <div class="audit__palaces">
         <h3 class="entropy__title">
-          三宫单断
+          {{ t("三宫单断") }}
         </h3>
         <ul class="audit__palace-list">
           <template
@@ -341,7 +342,7 @@ async function nativeShare(): Promise<void> {
               v-if="palace.summary"
               class="audit__palace"
             >
-              <strong>{{ ["初", "中", "终"][position] }} · {{ palace.name }}</strong>
+              <strong>{{ t(["初", "中", "终"][position]) }} · {{ palace.name }}</strong>
               {{ palace.summary }}
             </li>
           </template>
@@ -350,7 +351,7 @@ async function nativeShare(): Promise<void> {
     </details>
 
     <p class="result__disclaimer">
-      传统文化娱乐参考，不构成医疗、投资、法律等决策依据
+      {{ t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据") }}
     </p>
   </section>
 </template>
