@@ -4,7 +4,7 @@
 
 > **在线正式版：<https://peteliao.github.io/renjing-xlr/>**
 > 
-> 当前为 **已核验正式版**：规则包已完成终审（`verified: true`），底稿见 `docs/rulepack-xiaoliu-v1.md`；发布产物由 `npm run build` 正式闸门校验通过后生成。
+> 当前为 **已核验正式版**，版本定性为 **RenJing Xiaoliu v1.0 · 项目作者核验版**：规则包已完成终审（`verified: true`），底稿见 `docs/rulepack-xiaoliu-v1.md`；发布产物由 `npm run build` 正式闸门校验通过后生成。传本异文、来源层次与版本冻结原则见 [《壬境小六壬规则溯源与版本规范》](docs/rule-provenance-and-versioning.md)。
 
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-42b883?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -72,7 +72,7 @@
 
 ### 4. 规则包核验状态如何确认？
 
-规则包已完成人工终审，`verified` 为 `true`；口径、流派取舍、原创批语与样例复算记录见 `docs/rulepack-xiaoliu-v1.md`。`npm run build` 的正式闸门会校验规则包结构与核验状态，通过后才能产出发布包，页面页脚不再出现「规则包未核验」提示。
+当前版本为 **RenJing Xiaoliu v1.0 · 项目作者核验版**：规则包已完成人工终审，`verified` 为 `true`；口径、流派取舍、原创批语与样例复算记录见 `docs/rulepack-xiaoliu-v1.md`。`npm run build` 的正式闸门会校验规则包结构与核验状态，通过后才能产出发布包，页面页脚不再出现「规则包未核验」提示。该定名表示工程与作者审阅通过，不宣称已完成古籍逐页校勘；版本冻结与传本异文说明见 [规则溯源与版本规范](docs/rule-provenance-and-versioning.md)。
 
 ### 5. GitHub Pages 上为什么没有严格 CSP 响应头？
 

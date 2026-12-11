@@ -2,6 +2,9 @@
 
 > 状态：**核验完成，已放行生产发布**。`rulepacks/xiaoliu-v1.ts` 中 `verified` 已置为 `true`；
 > 本文即终审依据，`npm run build` 由 `scripts/check-rulepack.mjs` 正式闸门放行。
+>
+> 版本定性：**RenJing Xiaoliu v1.0 · 项目作者核验版**。本文记录工程完整性与作者审阅结论；
+> 传本异文、内容来源三层划分与版本冻结/演进原则见 [《壬境小六壬规则溯源与版本规范》](rule-provenance-and-versioning.md)。
 
 ## 1. 规则包与代码的对应关系
 
