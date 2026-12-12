@@ -114,8 +114,8 @@ async function checkHelpDialog(page) {
   assert.equal(await folds.count(), 7, "起课说明应有七节折叠卡");
   assert.equal(
     await folds.evaluateAll((nodes) => nodes.filter((node) => node.open).length),
-    2,
-    "前两节默认展开、后五节默认折叠",
+    1,
+    "仅「怎么用」默认展开，其余六节默认折叠",
   );
 
   const deep = folds.nth(2);

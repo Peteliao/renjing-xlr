@@ -21,13 +21,15 @@ describe("起课说明弹窗", () => {
     expect(html).toContain('aria-label="关闭起课说明"');
   });
 
-  it("七节折叠卡：前两节默认展开，后五节深读默认折叠", async () => {
+  it("七节折叠卡：仅「怎么用」默认展开，其余六节默认折叠", async () => {
     const html = await render();
     const folds = html.match(/<details[^>]*>/g) ?? [];
     expect(folds).toHaveLength(7);
     expect((html.match(/<summary/g) ?? []).length).toBe(7);
-    expect(folds.slice(0, 2).every((tag) => /\sopen/.test(tag))).toBe(true);
-    expect(folds.slice(2).some((tag) => /\sopen/.test(tag))).toBe(false);
+    const [first, ...rest] = folds;
+    expect(first).toBeDefined();
+    expect(/\sopen/.test(first ?? "")).toBe(true);
+    expect(rest.some((tag) => /\sopen/.test(tag))).toBe(false);
 
     for (const title of [
       "怎么用",
@@ -47,8 +49,17 @@ describe("起课说明弹窗", () => {
     expect((html.match(/<li/g) ?? []).length).toBe(9);
     expect(html).toContain("长按掌心 0.6 秒聚气");
     expect(html).toContain("展笺见批");
+    expect(html).toContain("检索、回看与导出备份");
+    expect(html).not.toContain("对比与导出备份");
     expect(html).toContain("设备传感器噪声采样（实验）");
     expect(html).toContain("绝不虚构「硬件物理真随机」或「熵值评分」");
+  });
+
+  it("源流段落带版本学限定语，与溯源文档口径一致", async () => {
+    const html = await render();
+    expect(html).toContain("按常见术数史与文献线索（具体演变脉络仍待学术版本学细考）");
+    expect(html).toContain("《事林广记》");
+    expect(html).toContain("《增补许真君万全玉匣记》");
   });
 
   it("九神掌位按三指三节写全，且不再出现旧错字", async () => {
@@ -80,6 +91,7 @@ describe("起课说明弹窗", () => {
       expect((html.match(/<details[^>]*>/g) ?? []).length).toBe(7);
       for (const phrase of [
         "小六壬的由來：歷占源流與民間掌故",
+        "按常見術數史與文獻線索（具體演變脈絡仍待學術版本學細考）",
         "事林廣記",
         "玉匣記",
         "夜子時",
@@ -87,6 +99,7 @@ describe("起课说明弹窗", () => {
         "設備傳感器噪聲採樣（實驗）",
         "已正式核驗的規則包與版本機制",
         "中節 1 大安（震·正東）",
+        "檢索、回看與導出備份",
       ]) {
         expect(html).toContain(phrase);
       }
