@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 import type { DivinationRecord } from "../types/domain";
-import { lunarText, type SealJudgement } from "../ui/present";
+import { cameraSealNote, lunarText, type SealJudgement } from "../ui/present";
 import { t } from "../ui/locale";
 
 const props = defineProps<{
@@ -19,6 +19,7 @@ const headline = computed(() => {
   const [name, ...rest] = props.judgement.headline.split(" · ");
   return { name, meta: rest.join(" · ") };
 });
+const cameraNote = computed(() => cameraSealNote(props.record.entropy));
 
 </script>
 
@@ -161,6 +162,9 @@ const headline = computed(() => {
               · {{ t("来自导入") }}
             </template>
             · {{ t("传统文化娱乐参考，不构成医疗、投资、法律等决策依据") }}
+          </p>
+          <p v-if="cameraNote">
+            {{ cameraNote }}
           </p>
         </footer>
       </div>

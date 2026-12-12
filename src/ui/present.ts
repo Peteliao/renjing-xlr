@@ -186,12 +186,20 @@ const PROVIDER_LABELS: Record<string, string> = {
   crypto: "基础随机数（CSPRNG）",
   interaction: "交互时序",
   performance: "性能时序",
+  camera: "设备传感器噪声（实验）",
 };
 
 const SKIPPED_REASONS: Record<string, string> = {
   unavailable: "本机不可用，未参与",
   "insufficient bytes": "样本不足，未参与",
   "constant bytes": "样本无变化，未参与",
+};
+
+const FAILED_REASONS: Record<string, string> = {
+  timeout: "本次未赶上窗口，已由基础随机数完成",
+  underexposed: "镜头过暗，未通过自检",
+  overexposed: "镜头过曝，未通过自检",
+  unhealthy: "帧间差异不足，未通过自检",
 };
 
 /** 只显示采样状态与字节数量，不显示任何无法证明的「熵值」指标。 */
@@ -203,12 +211,21 @@ export function entropyLines(report: EntropyReport): EntropyLine[] {
     bytes: provider.bytes,
     text: t(
       provider.status === "used"
-        ? `已参与（${provider.bytes} 字节）`
+        ? provider.name === "camera"
+          ? `设备传感器噪声参与（${provider.bytes} 字节）`
+          : `已参与（${provider.bytes} 字节）`
         : provider.status === "failed"
-          ? "本次未赶上窗口，已由基础随机数完成"
+          ? (provider.reason && FAILED_REASONS[provider.reason]) || "本次未赶上窗口，已由基础随机数完成"
           : (provider.reason && SKIPPED_REASONS[provider.reason]) || "未参与",
     ),
   }));
+}
+
+/** 批封底款的一句话：记录里确有摄像头采样条目时才出现，具体原因留在采样明细里。 */
+export function cameraSealNote(report: EntropyReport | undefined): string {
+  const camera = report?.providers.find((provider) => provider.name === "camera");
+  if (!camera) return "";
+  return t(camera.status === "used" ? "设备传感器噪声参与" : "设备传感器噪声未参与");
 }
 
 export function entropySummary(report: EntropyReport): string {

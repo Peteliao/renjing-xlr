@@ -1,9 +1,11 @@
 import { onMounted, onScopeDispose, ref } from "vue";
 import { systemClock } from "../core/calendar/Clock";
+import { CameraShotProvider } from "../core/entropy/CameraShotProvider";
 import { CryptoUnavailableError } from "../core/entropy/errors";
 import { EntropyManager } from "../core/entropy/EntropyManager";
 import { InteractionProvider } from "../core/entropy/InteractionProvider";
 import { PerformanceProvider } from "../core/entropy/PerformanceProvider";
+import type { EntropyProvider } from "../core/entropy/types";
 import { DivinationService, type DivineRequest } from "../core/service/DivinationService";
 import { DEFAULT_RULE_PACK, findRulePack, palaceCountOf, type RulePack } from "../core/divination/rules";
 import {
@@ -13,6 +15,7 @@ import {
   type ImportSummary,
 } from "../storage/HistoryStore";
 import type { DayBoundary, DivinationRecord } from "../types/domain";
+import { cameraNoiseEnabled } from "./cameraNoise";
 import { handPlan, stepIntervalMs, type HandStep } from "./handPath";
 
 export type Phase = "idle" | "collecting" | "finger" | "done";
@@ -48,6 +51,15 @@ function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
+/** 开关关闭时根本不构造摄像头源：本次采集既不调用摄像头 API，报告也与基线完全一致。 */
+export function auxiliaryProviders(
+  cameraEnabled: boolean,
+  interaction: InteractionProvider,
+): EntropyProvider[] {
+  const providers: EntropyProvider[] = [interaction, new PerformanceProvider()];
+  return cameraEnabled ? [...providers, new CameraShotProvider()] : providers;
+}
+
 /**
  * 界面编排：提交瞬间调用 divine() 锁定时间锚点，采集窗口与动画解耦——
  * 动画是否播放、是否被跳过都不影响采集与服务层行为。
@@ -55,7 +67,7 @@ function isAbort(error: unknown): boolean {
 export function useDivination() {
   const interaction = new InteractionProvider();
   const entropy = new EntropyManager({
-    auxiliary: [interaction, new PerformanceProvider()],
+    auxiliary: () => auxiliaryProviders(cameraNoiseEnabled.value, interaction),
   });
   const store = new HistoryStore();
   const service = new DivinationService(systemClock, entropy, store);
@@ -127,7 +139,11 @@ export function useDivination() {
 
     const collecting = req.mode === "numbers" && !req.manualNumbers;
     phase.value = collecting ? "collecting" : "idle";
-    message.value = collecting ? "正在合并当下样本" : "";
+    message.value = collecting
+      ? cameraNoiseEnabled.value
+        ? "正在合并当下样本 · 轻覆镜头留一点微光，采完即止"
+        : "正在合并当下样本"
+      : "";
 
     controller = new AbortController();
     try {

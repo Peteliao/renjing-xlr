@@ -9,6 +9,7 @@ import ResultPanel from "./components/ResultPanel.vue";
 import SealCard from "./components/SealCard.vue";
 import { lunarOf } from "./core/calendar/lunarOf";
 import { shichenOf } from "./core/calendar/shichen";
+import { probeCamera, type CameraProbe } from "./core/entropy/CameraShotProvider";
 import {
   DEFAULT_RULE_PACK,
   findRulePack,
@@ -16,6 +17,7 @@ import {
   RULE_JIUSHEN_V1,
 } from "./core/divination/rules";
 import type { DayBoundary, DivinationRecord } from "./types/domain";
+import { cameraNoiseEnabled, setCameraNoiseEnabled } from "./ui/cameraNoise";
 import { sealJudgement } from "./ui/present";
 import {
   locale,
@@ -80,6 +82,43 @@ function setSystem(value: "six" | "nine"): void {
 
 const tab = ref<"divine" | "history" | "settings">("divine");
 const system = ref<"six" | "nine">(initialSystem());
+const cameraProbing = ref(false);
+const cameraNotice = ref("");
+
+const CAMERA_PROBE_NOTICES: Record<Exclude<CameraProbe, { ok: true }>["reason"], string> = {
+  insecure: "当前环境不是安全上下文（需 HTTPS 或 localhost），摄像头不可用，已保持关闭。",
+  unsupported: "本机未检测到可用摄像头，已保持关闭。",
+  denied: "未获得摄像头授权，已保持关闭；可在浏览器设置中允许后重试。",
+  unavailable: "摄像头暂时无法启用，已保持关闭。",
+};
+
+/**
+ * 预授权必须在这次点击的同步上下文里发起：若拖到起课时才弹系统授权窗，
+ * 1500ms 采集窗口必然超时。失败一律回弹关闭并温和提示，不吓唬默认用户。
+ */
+async function onCameraToggle(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  if (!input.checked) {
+    setCameraNoiseEnabled(false);
+    cameraNotice.value = "";
+    return;
+  }
+  cameraProbing.value = true;
+  cameraNotice.value = "";
+  try {
+    const probe = await probeCamera();
+    if (probe.ok) {
+      setCameraNoiseEnabled(true);
+      cameraNotice.value = "已开启：起课时用指腹轻覆镜头、留一点微光，采完即止。";
+      return;
+    }
+    input.checked = false;
+    setCameraNoiseEnabled(false);
+    cameraNotice.value = CAMERA_PROBE_NOTICES[probe.reason];
+  } finally {
+    cameraProbing.value = false;
+  }
+}
 const selectedRules = computed(() => (system.value === "nine" ? RULE_JIUSHEN_V1 : DEFAULT_RULE_PACK));
 
 const themeText = computed(() => {
@@ -413,6 +452,27 @@ onBeforeUnmount(() => {
           </ul>
           <p class="panel__hint calm__setting-hint">
             {{ t("例：12 月 11 日 23:30 起课，00:00 口径仍算 11 日；23:00 口径算 12 日。两种口径的时辰都是子时。该设置只影响新起课与时间起课对照，不改变已保存记录。") }}
+          </p>
+        </div>
+        <div class="settings__camera">
+          <label class="check">
+            <input
+              type="checkbox"
+              :checked="cameraNoiseEnabled"
+              :disabled="cameraProbing"
+              @change="onCameraToggle"
+            >
+            <span>{{ t("设备传感器噪声采样（实验）") }}</span>
+          </label>
+          <p class="panel__hint calm__setting-hint">
+            {{ t("默认关闭。开启后起课会在本机摄像头抓取数帧，只计算同一像素相邻帧的差值并立即销毁图像，绝不保存或上传画面；起课时请虚掩镜头并留一点微光，压成全黑会被自检拒收；iOS 主屏幕 PWA 下可能需再次确认授权。") }}
+          </p>
+          <p
+            v-if="cameraNotice"
+            class="panel__hint"
+            role="status"
+          >
+            {{ t(cameraNotice) }}
           </p>
         </div>
       </section>

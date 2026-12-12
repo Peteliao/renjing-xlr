@@ -14,7 +14,8 @@ type Outcome =
 
 export interface EntropyManagerOptions {
   crypto?: EntropyProvider;
-  auxiliary?: readonly EntropyProvider[];
+  /** 辅助源可在每次采集时重新给出：开关关闭时不构造摄像头源，全程不触碰摄像头 API。 */
+  auxiliary?: readonly EntropyProvider[] | (() => readonly EntropyProvider[]);
 }
 
 function isUsed(bytes: Uint8Array): boolean {
@@ -42,11 +43,12 @@ export function describe(error: unknown): string {
  */
 export class EntropyManager {
   private readonly crypto: EntropyProvider;
-  private readonly auxiliary: readonly EntropyProvider[];
+  private readonly auxiliary: () => readonly EntropyProvider[];
 
   constructor(options: EntropyManagerOptions = {}) {
     this.crypto = options.crypto ?? new CryptoProvider();
-    this.auxiliary = options.auxiliary ?? [];
+    const auxiliary = options.auxiliary ?? [];
+    this.auxiliary = typeof auxiliary === "function" ? auxiliary : () => auxiliary;
   }
 
   async collect(opts: CollectOptions = {}): Promise<CollectResult> {
@@ -56,6 +58,7 @@ export class EntropyManager {
     const csprng = await this.crypto.collect(external ?? new AbortController().signal);
     if (external?.aborted) throw abortError();
 
+    const auxiliary = this.auxiliary();
     const timeoutMs = opts.timeoutMs ?? DEFAULT_COLLECT_TIMEOUT_MS;
     const internal = new AbortController();
     let releaseGate = (): void => {};
@@ -86,7 +89,7 @@ export class EntropyManager {
     let outcomes: Outcome[];
     try {
       outcomes = await Promise.all(
-        this.auxiliary.map((provider) => this.runProvider(provider, internal.signal, gate)),
+        auxiliary.map((provider) => this.runProvider(provider, internal.signal, gate)),
       );
     } finally {
       releaseGate();
@@ -99,7 +102,7 @@ export class EntropyManager {
     ];
     const used: { name: string; bytes: Uint8Array }[] = [];
 
-    this.auxiliary.forEach((provider, index) => {
+    auxiliary.forEach((provider, index) => {
       const outcome = outcomes[index];
       switch (outcome.kind) {
         case "unavailable":

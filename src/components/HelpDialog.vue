@@ -142,6 +142,21 @@ function onDialogClick(event: MouseEvent): void {
 
       <details class="help__faq">
         <summary class="help__faq-summary">
+          {{ t("设备传感器噪声采样是什么") }}
+        </summary>
+        <p>
+          {{ t("设置里默认关闭的实验开关。开启后，报数起课会在本机摄像头连拍数帧，只取同一像素相邻帧差值的最低位作为环境样本，采完立即关闭镜头；画面不展示、不保存、不上传，全程不发起网络请求。") }}
+        </p>
+        <p>
+          {{ t("它只是环境采样的一路，不等于硬件真随机：遮光程度、ISP 降噪与自动增益都会影响真实噪声质量。自检不通过（镜头过暗、过曝或帧间差异不足）时本次仍由基础随机数完成。") }}
+        </p>
+        <p>
+          {{ t("开启时会先请求一次摄像头授权并立刻释放；iOS 主屏幕 PWA 重新打开后可能需要再次确认。") }}
+        </p>
+      </details>
+
+      <details class="help__faq">
+        <summary class="help__faq-summary">
           {{ t("规则包未核验是什么意思") }}
         </summary>
         <p>
