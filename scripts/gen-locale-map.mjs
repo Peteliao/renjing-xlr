@@ -27,9 +27,34 @@ for (const char of new Set(runs.join(""))) {
 }
 
 const byChar = (text) => [...text].map((char) => chars[char] ?? char).join("");
+
+/** 术语覆盖：opencc 会把「历占」的占（占验）误转成佔，按术语锁定繁体写法。 */
+const TERM_OVERRIDES = { 历占源流: "歷占源流" };
+const overrideKeys = Object.keys(TERM_OVERRIDES);
+
+/** 参考输出：命中术语覆盖的片段按覆盖写，其余整段交给 opencc，避免逐字转换丢词组语境。 */
+function reference(text) {
+  let result = "";
+  for (let index = 0; index < text.length; ) {
+    const key = overrideKeys.find((candidate) => text.startsWith(candidate, index));
+    if (key !== undefined) {
+      result += TERM_OVERRIDES[key];
+      index += key.length;
+      continue;
+    }
+    let end = index + 1;
+    while (end < text.length && !overrideKeys.some((candidate) => text.startsWith(candidate, end))) {
+      end += 1;
+    }
+    result += full(text.slice(index, end));
+    index = end;
+  }
+  return result;
+}
+
 // 只保留逐字转换会出错的词组，其余靠字表即可，显著缩小前端产物。
 const phrases = Object.fromEntries(
-  runs.filter((run) => byChar(run) !== full(run)).map((run) => [run, full(run)]),
+  runs.filter((run) => byChar(run) !== reference(run)).map((run) => [run, reference(run)]),
 );
 
 const lengths = [...new Set(Object.keys(phrases).map((run) => run.length))].sort((a, b) => b - a);
@@ -50,7 +75,7 @@ function convert(text) {
 }
 
 for (const run of runs) {
-  if (convert(run) !== full(run)) {
+  if (convert(run) !== reference(run)) {
     console.error(`简繁词组表校验失败：${run}`);
     process.exit(1);
   }

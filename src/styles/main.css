@@ -319,80 +319,79 @@ body {
   cursor: pointer;
 }
 
-.help__steps {
-  margin-top: 0.85rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 0.7rem;
-  background: var(--paper);
-}
-
-.help__steps h3 {
-  margin: 0;
-  color: var(--acc);
-  font-size: 0.9375rem;
-  letter-spacing: 0.04em;
-}
-
-.help__steps ol {
-  margin: 0.35rem 0 0;
-  padding-left: 1.3rem;
-  font-size: 0.9rem;
-  line-height: 1.7;
-}
-
-.help__steps li + li {
-  margin-top: 0.15rem;
-}
-
-.help__cards {
-  display: grid;
-  gap: 0.6rem;
-  margin-top: 0.85rem;
-}
-
-.help__card {
-  padding: 0.7rem 0.8rem;
+.help__fold {
+  margin-top: 0.6rem;
   border: 1px solid var(--line);
   border-radius: 0.7rem;
   background: var(--paper-2);
 }
 
-.help__card h3 {
-  margin: 0;
+.help__fold-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.help__fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help__fold-title {
   color: var(--acc);
   font-size: 0.9375rem;
   letter-spacing: 0.04em;
 }
 
-.help__card p {
-  margin: 0.35rem 0 0;
+/* 展开符号用纯 CSS 画：闭合朝下、展开朝上，过渡由 prefers-reduced-motion 统一关停 */
+.help__fold-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border-right: 2px solid var(--mute);
+  border-bottom: 2px solid var(--mute);
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+}
+
+.help__fold[open] > .help__fold-summary::after {
+  transform: rotate(-135deg);
+}
+
+.help__fold-summary:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+  border-radius: 0.7rem;
+}
+
+.help__fold-body {
+  padding: 0 0.8rem 0.75rem;
   font-size: 0.9rem;
   line-height: 1.7;
 }
 
-.help__faq {
-  margin-top: 0.6rem;
-  border-top: 1px dashed var(--line);
+.help__fold-body p {
+  margin: 0.35rem 0 0;
 }
 
-.help__faq-summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--mute);
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.help__faq[open] .help__faq-summary {
+.help__fold-body strong {
   color: var(--ink);
+  font-weight: 600;
 }
 
-.help__faq p {
-  margin: 0.15rem 0 0.2rem;
-  font-size: 0.875rem;
-  line-height: 1.7;
+.help__fold-body ol,
+.help__fold-body ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.help__fold-body li + li {
+  margin-top: 0.15rem;
 }
 
 .help__note {
@@ -2035,11 +2034,7 @@ body {
     padding-bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
   }
 
-  .help__card p {
-    font-size: 0.875rem;
-  }
-
-  .help__steps ol {
+  .help__fold-body {
     font-size: 0.875rem;
   }
 }

@@ -105,6 +105,37 @@ async function compareManualSystems(page) {
   console.log("✓ 1·1·2 两体系批封完全不同，1·1·7 九神落病符");
 }
 
+async function checkHelpDialog(page) {
+  await page.locator(".help-open").click();
+  const dialog = page.locator("dialog.help[open]");
+  await dialog.waitFor({ timeout: 10_000 });
+
+  const folds = dialog.locator("details.help__fold");
+  assert.equal(await folds.count(), 7, "起课说明应有七节折叠卡");
+  assert.equal(
+    await folds.evaluateAll((nodes) => nodes.filter((node) => node.open).length),
+    2,
+    "前两节默认展开、后五节默认折叠",
+  );
+
+  const deep = folds.nth(2);
+  assert.equal(await deep.evaluate((node) => node.open), false);
+  await deep.locator("summary").click();
+  assert.equal(await deep.evaluate((node) => node.open), true, "点击摘要应展开深读折叠卡");
+  assert.match((await deep.textContent()) ?? "", /事林广记/);
+
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector("dialog.help")?.open === false, null, {
+    timeout: 5_000,
+  });
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.classList.contains("help-open") ?? false),
+    true,
+    "Esc 关闭后焦点应回到触发按钮",
+  );
+  console.log("✓ 起课说明七节折叠卡可切换，Esc 关闭并归还焦点");
+}
+
 let browser;
 try {
   await waitForServer();
@@ -149,6 +180,8 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), initialTheme);
   console.log("✓ 主题按钮可在自动/浅色/深色间切换并同步 data-theme");
 
+  await checkHelpDialog(page);
+
   const twContext = await browser.newContext({ locale: "zh-TW" });
   try {
     const twPage = await twContext.newPage();
@@ -157,7 +190,18 @@ try {
     assert.equal(await twPage.evaluate(() => document.documentElement.lang), "zh-Hant");
     assert.match((await twPage.locator(".app__sub").textContent()) ?? "", /環境起課/);
     assert.match((await twPage.locator(".calm__start-btn").textContent()) ?? "", /起課/);
-    console.log("✓ 繁体环境自动识别，页面文案与 html lang 已切换");
+
+    await twPage.locator(".help-open").click();
+    const twDialog = twPage.locator("dialog.help[open]");
+    await twDialog.waitFor({ timeout: 10_000 });
+    assert.equal(await twDialog.locator("details.help__fold").count(), 7);
+    const twText = (await twDialog.textContent()) ?? "";
+    for (const phrase of ["事林廣記", "玉匣記", "夜子時", "設備傳感器噪聲採樣（實驗）", "已正式核驗的規則包與版本機制"]) {
+      assert.ok(twText.includes(phrase), `繁体弹窗应含「${phrase}」`);
+    }
+    assert.ok(!twText.includes("歷佔"), "术语「历占」繁体不得误写成「歷佔」");
+    assert.ok(!twText.includes("规则包未核验"), "过时的未核验条目不应残留");
+    console.log("✓ 繁体环境自动识别，页面文案与 html lang 已切换，起课说明七节繁体完整");
   } finally {
     await twContext.close();
   }
